@@ -317,7 +317,8 @@ export const FFE_CERT_TYPES: FFESubTypeConfig[] = [
       "I = Inspected", "PR = Pressure Checked", "R = Recharge", "HT = Hydro Tested",
     ],
     itemColumns: [
-      { key: "setSerialNo", label: "Set Serial No" }, { key: "make", label: "Make" },
+      { key: "setSerialNo", label: "Set Serial No" }, { key: "cylSerialNo", label: "Cylinder Serial No" },
+      { key: "make", label: "Make" },
       { key: "type", label: "Type" }, { key: "workDone", label: "Work Done" }, { key: "remarks", label: "Remarks" },
     ],
     validityYears: 1,
