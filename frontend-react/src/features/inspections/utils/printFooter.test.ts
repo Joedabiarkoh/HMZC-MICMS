@@ -109,7 +109,13 @@ describe("installPrintFooter", () => {
     await refreshPrintFooter();
     const second = document.getElementById("hmzc-print-footer")!.textContent;
     expect(second).not.toBe(first);
-    expect(decodeURIComponent(second || "")).toContain("08:09");
+    // The footer formats the stamp with the machine's own locale (12h "08:09 PM"
+    // in en-US, 24h "20:09" in en-GB), so build the expected text the same way
+    // instead of hard-coding one locale's output.
+    const expectedStamp = new Date("2026-11-07T20:09:00").toLocaleString(undefined, {
+      day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
+    });
+    expect(decodeURIComponent(second || "")).toContain(expectedStamp);
     expect(document.getElementById("hmzc-print-footer-img-next")).toBeNull(); // no leftover staging image
     dispose();
     vi.useRealTimers();
