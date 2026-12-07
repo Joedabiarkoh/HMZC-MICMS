@@ -1,4 +1,4 @@
-FROM node:20-alpine AS build
+FROM node:22-alpine AS build
 WORKDIR /app
 # Optional build arg — when set (e.g. by Railway, where frontend and
 # backend are two separate services with no shared nginx to proxy
