@@ -12,6 +12,12 @@ vi.mock("../../../context/AuthContext", () => ({
   useAuth: () => ({ user: null, updateUser: () => {} }),
 }));
 
+// Each test makes several getByLabelText calls, and in jsdom each one takes
+// 0.3-1.3s on this form (the render and fireEvent steps are only tens of ms).
+// Run alone that fits the default 5s limit; with the whole suite running in
+// parallel it does not, so give this file more room instead of failing randomly.
+vi.setConfig({ testTimeout: 30_000 });
+
 function Harness({ initial }: { initial: InspectionCertificate }) {
   const [cert, setCert] = useState(initial);
   return (
