@@ -89,6 +89,22 @@ def run_backup() -> dict[str, Any]:
         else:
             results["photos"] = {"ok": True, "skipped": "no photos yet"}
 
+        # Invoice/PO attachments and supplier boarding forms live on the same
+        # volume as the photos but in their own folders; archive them too.
+        docs_archive = tmp / f"documents_{timestamp}.tar.gz"
+        doc_dirs = [(Path(settings.ATTACHMENTS_DIR), "attachments"), (Path(settings.SUPPLIER_BOARDING_DIR), "supplier_boarding")]
+        doc_dirs = [(d, name) for d, name in doc_dirs if d.is_dir() and any(d.iterdir())]
+        if doc_dirs:
+            with tarfile.open(docs_archive, "w:gz") as tar:
+                for d, name in doc_dirs:
+                    tar.add(d, arcname=name)
+            key = f"documents/documents_{timestamp}.tar.gz"
+            client.upload_file(str(docs_archive), settings.BACKUP_S3_BUCKET, key)
+            results["documents"] = {"ok": True, "key": key, "size_bytes": docs_archive.stat().st_size}
+            logger.info("Document backup uploaded: %s (%d bytes)", key, docs_archive.stat().st_size)
+        else:
+            results["documents"] = {"ok": True, "skipped": "no documents yet"}
+
     try:
         _apply_retention(client)
     except Exception:
@@ -100,7 +116,7 @@ def run_backup() -> dict[str, Any]:
 def _apply_retention(client) -> None:
     cutoff = datetime.now(timezone.utc) - timedelta(days=settings.BACKUP_RETENTION_DAYS)
     paginator = client.get_paginator("list_objects_v2")
-    for prefix in ("database/", "photos/"):
+    for prefix in ("database/", "photos/", "documents/"):
         for page in paginator.paginate(Bucket=settings.BACKUP_S3_BUCKET, Prefix=prefix):
             for obj in page.get("Contents", []):
                 if obj["LastModified"] < cutoff:
