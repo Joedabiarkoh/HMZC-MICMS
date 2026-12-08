@@ -7,8 +7,9 @@ import { EquipmentTypeKey } from "../types/inspection.types";
 import { groupCertificatesByVessel, reportTypeLabel, VesselGroup } from "../data/groupCertificatesByVessel";
 import { hasPermission, PERM } from "../../auth/types/auth.types";
 import { confirmAction } from "../../../components/ConfirmDialog";
+import CloseJobDialog from "../components/CloseJobDialog";
+import JobDocuments from "../components/JobDocuments";
 import { exportRowsToCsv } from "../../../utils/exportCsv";
-import { closeJob } from "../services/jobs.api";
 
 /**
  * The previous standalone tool had a "Certificate Log" tab for exactly
@@ -43,28 +44,17 @@ export default function CertificateLog() {
   // expanded state.
   const [expandedJobs, setExpandedJobs] = useState<Set<string>>(new Set());
   const [expandedTypes, setExpandedTypes] = useState<Set<string>>(new Set());
-  const [closingJob, setClosingJob] = useState("");
+  // Job being closed — opens CloseJobDialog, which asks for the check sheet
+  // and service report before closing.
+  const [closeTarget, setCloseTarget] = useState("");
 
   // Requested directly: "once the job is completed that job number
   // can be closed and no other certificate can be created using that
   // job number." Certificates already issued under it stay fully
   // editable either way (see backend-fastapi's reserve_cert_no/
   // close_job) — this only ever blocks NEW items being added.
-  async function handleCloseJob(jobNo: string) {
-    const ok = await confirmAction({
-      title: "Close this job?",
-      message: `No new certificates can be created under ${jobNo} once it's closed. Certificates already issued under it stay fully editable.`,
-      confirmLabel: "Close Job",
-    });
-    if (!ok) return;
-    setClosingJob(jobNo);
-    try {
-      await closeJob(jobNo);
-    } catch {
-      window.alert(`Couldn't close ${jobNo} — check your connection and try again.`);
-    } finally {
-      setClosingJob("");
-    }
+  function handleCloseJob(jobNo: string) {
+    setCloseTarget(jobNo);
   }
 
   const groups = useMemo<VesselGroup[]>(
@@ -167,6 +157,9 @@ export default function CertificateLog() {
 
   return (
     <div className="inspections-page">
+      {closeTarget && (
+        <CloseJobDialog jobNo={closeTarget} onCancel={() => setCloseTarget("")} onClosed={() => setCloseTarget("")} />
+      )}
       <div className="insp-topbar">
         <div>
           <h1>Certificate Log</h1>
@@ -271,9 +264,8 @@ export default function CertificateLog() {
                                       className="insp-btn insp-btn-outline"
                                       style={{ padding: "2px 8px", fontSize: 10 }}
                                       onClick={(e) => { e.stopPropagation(); handleCloseJob(jobGroup.jobNo); }}
-                                      disabled={closingJob === jobGroup.jobNo}
                                     >
-                                      {closingJob === jobGroup.jobNo ? "Closing..." : "Close Job"}
+                                      Close Job
                                     </button>
                                   )}
                                   <span style={{ fontSize: 10, color: "var(--insp-muted)", fontWeight: 600 }}>{jobOpen ? "Hide" : "Show"}</span>
@@ -281,6 +273,10 @@ export default function CertificateLog() {
                               </div>
                               {jobOpen && (
                                 <div style={{ marginLeft: 16 }}>
+                                  {/* Check sheet + service report kept with the job. */}
+                                  {jobGroup.jobNo !== "(no job)" && (
+                                    <JobDocuments jobNo={jobGroup.jobNo} canEdit={hasPermission(user, PERM.JOB_CREATE)} />
+                                  )}
                                   {jobGroup.certsByType.map((typeGroup) => {
                                     const typeKey = `${jobKey}::${typeGroup.key}`;
                                     const typeOpen = expandedTypes.has(typeKey);

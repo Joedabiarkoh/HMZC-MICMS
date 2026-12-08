@@ -3,8 +3,8 @@ import { useNavigate } from "react-router-dom";
 import "../inspections.css";
 import { useAuth } from "../../../context/AuthContext";
 import { hasPermission, PERM } from "../../auth/types/auth.types";
-import { confirmAction } from "../../../components/ConfirmDialog";
-import { Job, listJobs, closeJob } from "../services/jobs.api";
+import CloseJobDialog from "../components/CloseJobDialog";
+import { Job, listJobs } from "../services/jobs.api";
 
 type SortMode = "oldest" | "newest" | "vessel";
 
@@ -31,7 +31,9 @@ export default function OpenJobs() {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [sortMode, setSortMode] = useState<SortMode>("oldest");
-  const [closingJob, setClosingJob] = useState("");
+  // Job being closed — opens CloseJobDialog, which asks for the check sheet
+  // and service report before closing.
+  const [closeTarget, setCloseTarget] = useState("");
 
   async function load() {
     setError("");
@@ -70,22 +72,8 @@ export default function OpenJobs() {
   // jobs.create (opening/closing a job is the one thing an admin might
   // want to restrict to specific people; see core/permissions.py's own
   // comment on JOB_CREATE), not certificates.edit.
-  async function handleCloseJob(jobNo: string) {
-    const ok = await confirmAction({
-      title: "Close this job?",
-      message: `No new certificates can be created under ${jobNo} once it's closed. Certificates already issued under it stay fully editable.`,
-      confirmLabel: "Close Job",
-    });
-    if (!ok) return;
-    setClosingJob(jobNo);
-    try {
-      await closeJob(jobNo);
-      setJobs((prev) => (prev || []).filter((j) => j.job_no !== jobNo));
-    } catch {
-      window.alert(`Couldn't close ${jobNo} — check your connection and try again.`);
-    } finally {
-      setClosingJob("");
-    }
+  function handleCloseJob(jobNo: string) {
+    setCloseTarget(jobNo);
   }
 
   function daysOpen(createdAt: string): number {
@@ -101,6 +89,16 @@ export default function OpenJobs() {
 
   return (
     <div className="inspections-page">
+      {closeTarget && (
+        <CloseJobDialog
+          jobNo={closeTarget}
+          onCancel={() => setCloseTarget("")}
+          onClosed={(job) => {
+            setJobs((prev) => (prev || []).filter((j) => j.job_no !== job.job_no));
+            setCloseTarget("");
+          }}
+        />
+      )}
       <div className="insp-topbar">
         <div>
           <h1>Open Jobs</h1>
@@ -168,9 +166,8 @@ export default function OpenJobs() {
                         className="insp-btn insp-btn-outline"
                         style={{ padding: "3px 10px", fontSize: 11 }}
                         onClick={() => handleCloseJob(job.job_no)}
-                        disabled={closingJob === job.job_no}
                       >
-                        {closingJob === job.job_no ? "Closing..." : "Close Job"}
+                        Close Job
                       </button>
                     )}
                   </td>

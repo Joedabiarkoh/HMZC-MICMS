@@ -42,10 +42,30 @@ class JobResponse(BaseModel):
     # type. Computed and attached in api/routes/jobs.py, not a real
     # column here.
     certificate_count: int = 0
+    # Documents kept with the job (see models/job_attachment.py): the check
+    # sheet used on board and the service report are the two a closed job is
+    # expected to carry. Computed in api/routes/jobs.py, not real columns.
+    attachment_count: int = 0
+    has_check_sheet: bool = False
+    has_service_report: bool = False
     created_by: Optional[UserResponse] = None
     created_at: datetime
     closed_by: Optional[UserResponse] = None
     closed_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
+
+class JobAttachmentResponse(BaseModel):
+    id: int
+    job_id: int
+    label: str
+    original_filename: str
+    content_type: Optional[str] = None
+    size_bytes: int
+    uploaded_by: Optional[UserResponse] = None
+    created_at: datetime
 
     class Config:
         from_attributes = True

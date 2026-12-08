@@ -9,6 +9,7 @@ from app.models.finance_attachment import InvoiceAttachment  # noqa: F401
 from app.models.purchase_order import PurchaseOrder, PurchaseOrderAttachment  # noqa: F401
 from app.models.supplier_boarding import SupplierBoardingSubmission  # noqa: F401
 from app.models.job import Job  # noqa: F401
+from app.models.job_attachment import JobAttachment  # noqa: F401
 from app.models.cert_number_counter import CertNumberCounter  # noqa: F401
 from app.models.trusted_device import TrustedDevice  # noqa: F401
 

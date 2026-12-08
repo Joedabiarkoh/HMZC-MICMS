@@ -1,18 +1,23 @@
+import io
 import re
 from datetime import datetime, timezone
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy import func, text
 from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import require_permission
+from app.core.config import settings
 from app.core.database import get_database
+from app.core.file_storage import delete_upload, read_upload, save_upload
 from app.core.permissions import CERT_EDIT, JOB_CREATE, JOB_VIEW
 from app.models.certificate import Certificate
 from app.models.job import Job
+from app.models.job_attachment import JOB_DOC_CHECK_SHEET, JOB_DOC_LABELS, JOB_DOC_OTHER, JOB_DOC_SERVICE_REPORT, JobAttachment
 from app.models.user import User
-from app.schemas.job import JobCreate, JobReserveResult, JobResponse, JobSetPo
+from app.schemas.job import JobAttachmentResponse, JobCreate, JobReserveResult, JobResponse, JobSetPo
 
 # Requested directly: "before you create a certificate job number
 # must be created for you and all the certificate that will be
@@ -32,9 +37,29 @@ def _vessel_slug(vessel_name: str) -> str:
 # Requested directly: "so that all certificate issued will stay under
 # that job number and easy to track" — a real query, not a stored
 # counter (see JobResponse.certificate_count's own comment).
+def _apply_doc_info(db: Session, responses: dict[int, JobResponse]) -> None:
+    """Fills attachment_count / has_check_sheet / has_service_report for the
+    given {job id: response} in one grouped query."""
+    if not responses:
+        return
+    rows = (
+        db.query(JobAttachment.job_id, JobAttachment.label)
+        .filter(JobAttachment.job_id.in_(list(responses)))
+        .all()
+    )
+    for job_id, label in rows:
+        r = responses[job_id]
+        r.attachment_count += 1
+        if label == JOB_DOC_CHECK_SHEET:
+            r.has_check_sheet = True
+        elif label == JOB_DOC_SERVICE_REPORT:
+            r.has_service_report = True
+
+
 def _job_response(db: Session, job: Job) -> JobResponse:
     resp = JobResponse.model_validate(job)
     resp.certificate_count = db.query(Certificate).filter(Certificate.job_no == job.job_no).count()
+    _apply_doc_info(db, {job.id: resp})
     return resp
 
 
@@ -126,6 +151,7 @@ def list_jobs(
         resp = JobResponse.model_validate(job)
         resp.certificate_count = counts_by_job_no.get(job.job_no, 0)
         responses.append(resp)
+    _apply_doc_info(db, {r.id: r for r in responses})
     return responses
 
 
@@ -240,3 +266,100 @@ def close_job(
     db.commit()
     db.refresh(job)
     return _job_response(db, job)
+
+# ------------------------------------------------------- job documents
+# Requested directly: when a job is closed, request the check sheet used on
+# board and the service report, and keep them with that job for future use so
+# they can be viewed alongside the job's scope. Upload/remove follows who can
+# open and close jobs (jobs.create); viewing follows jobs.view. Documents can
+# also be added after a job is closed (the paperwork often arrives later).
+
+def _get_job_or_404(job_no: str, db: Session) -> Job:
+    job = db.query(Job).filter(Job.job_no == job_no).first()
+    if not job:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job not found")
+    return job
+
+
+def _get_job_attachment_or_404(job: Job, attachment_id: int, db: Session) -> JobAttachment:
+    att = db.query(JobAttachment).filter(JobAttachment.id == attachment_id, JobAttachment.job_id == job.id).first()
+    if not att:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+    return att
+
+
+@router.get("/{job_no}/attachments", response_model=List[JobAttachmentResponse])
+def list_job_attachments(
+    job_no: str,
+    db: Session = Depends(get_database),
+    _user: User = Depends(require_permission(JOB_VIEW)),
+):
+    job = _get_job_or_404(job_no, db)
+    return (
+        db.query(JobAttachment)
+        .options(joinedload(JobAttachment.uploaded_by))
+        .filter(JobAttachment.job_id == job.id)
+        .order_by(JobAttachment.created_at.desc(), JobAttachment.id.desc())
+        .all()
+    )
+
+
+@router.post("/{job_no}/attachments", response_model=JobAttachmentResponse, status_code=status.HTTP_201_CREATED)
+def upload_job_attachment(
+    job_no: str,
+    file: UploadFile = File(...),
+    label: str = Form(JOB_DOC_OTHER),
+    db: Session = Depends(get_database),
+    current_user: User = Depends(require_permission(JOB_CREATE)),
+):
+    job = _get_job_or_404(job_no, db)
+    label = (label or JOB_DOC_OTHER).strip()
+    if label not in JOB_DOC_LABELS:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Document type must be one of: {', '.join(JOB_DOC_LABELS)}.",
+        )
+    raw = file.file.read()
+    stored = save_upload(file, settings.ATTACHMENTS_DIR, raw)
+    att = JobAttachment(
+        job_id=job.id,
+        label=label,
+        original_filename=file.filename or stored,
+        stored_filename=stored,
+        content_type=file.content_type,
+        size_bytes=len(raw),
+        uploaded_by_id=current_user.id,
+    )
+    db.add(att)
+    db.commit()
+    db.refresh(att)
+    return att
+
+
+@router.get("/{job_no}/attachments/{attachment_id}/download")
+def download_job_attachment(
+    job_no: str,
+    attachment_id: int,
+    db: Session = Depends(get_database),
+    _user: User = Depends(require_permission(JOB_VIEW)),
+):
+    att = _get_job_attachment_or_404(_get_job_or_404(job_no, db), attachment_id, db)
+    raw = read_upload(settings.ATTACHMENTS_DIR, att.stored_filename)
+    return StreamingResponse(
+        io.BytesIO(raw),
+        media_type=att.content_type or "application/octet-stream",
+        headers={"Content-Disposition": f'attachment; filename="{att.original_filename}"'},
+    )
+
+
+@router.delete("/{job_no}/attachments/{attachment_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_job_attachment(
+    job_no: str,
+    attachment_id: int,
+    db: Session = Depends(get_database),
+    _user: User = Depends(require_permission(JOB_CREATE)),
+):
+    att = _get_job_attachment_or_404(_get_job_or_404(job_no, db), attachment_id, db)
+    delete_upload(settings.ATTACHMENTS_DIR, att.stored_filename)
+    db.delete(att)
+    db.commit()

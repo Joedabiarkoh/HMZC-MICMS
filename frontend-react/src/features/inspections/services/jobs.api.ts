@@ -16,6 +16,10 @@ export interface Job {
   customer_name: string | null;
   status: "open" | "closed";
   certificate_count: number;
+  // Documents kept with the job — see JobDocuments.tsx / CloseJobDialog.tsx.
+  attachment_count: number;
+  has_check_sheet: boolean;
+  has_service_report: boolean;
   created_by: { id: number; email: string; full_name: string | null } | null;
   created_at: string;
   closed_by: { id: number; email: string; full_name: string | null } | null;
@@ -64,4 +68,50 @@ export async function closeJob(jobNo: string): Promise<Job> {
 export async function setJobPo(jobNo: string, poNumber: string): Promise<Job> {
   const response = await api.post<Job>(`/jobs/${encodeURIComponent(jobNo)}/set-po`, { po_number: poNumber });
   return response.data;
+}
+
+// Requested directly: when a job is closed, request the check sheet used on
+// board and the service report and keep them with the job for future use.
+export const JOB_DOC_CHECK_SHEET = "Check sheet";
+export const JOB_DOC_SERVICE_REPORT = "Service report";
+export const JOB_DOC_LABELS = [JOB_DOC_CHECK_SHEET, JOB_DOC_SERVICE_REPORT, "Other"] as const;
+
+export interface JobAttachment {
+  id: number;
+  job_id: number;
+  label: string;
+  original_filename: string;
+  content_type: string | null;
+  size_bytes: number;
+  uploaded_by: { id: number; email: string; full_name: string | null } | null;
+  created_at: string;
+}
+
+export async function listJobAttachments(jobNo: string): Promise<JobAttachment[]> {
+  const response = await api.get<JobAttachment[]>(`/jobs/${encodeURIComponent(jobNo)}/attachments`);
+  return response.data;
+}
+
+export async function uploadJobAttachment(jobNo: string, file: File, label: string): Promise<JobAttachment> {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("label", label);
+  const response = await api.post<JobAttachment>(`/jobs/${encodeURIComponent(jobNo)}/attachments`, form);
+  return response.data;
+}
+
+export async function deleteJobAttachment(jobNo: string, id: number): Promise<void> {
+  await api.delete(`/jobs/${encodeURIComponent(jobNo)}/attachments/${id}`);
+}
+
+export async function downloadJobAttachment(jobNo: string, att: JobAttachment): Promise<void> {
+  const response = await api.get(`/jobs/${encodeURIComponent(jobNo)}/attachments/${att.id}/download`, { responseType: "blob" });
+  const url = URL.createObjectURL(response.data);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = att.original_filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
 }
