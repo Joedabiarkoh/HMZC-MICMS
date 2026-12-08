@@ -42,6 +42,10 @@ interface NavGroup {
 // belongs to one department's work.
 const NAV_GROUPS: NavGroup[] = [
   {
+    label: "Home",
+    items: [{ to: "/home", label: "Home" }],
+  },
+  {
     label: "Technical",
     items: [
       { to: "/vessels", label: "Vessels", permission: PERM.CERT_VIEW },

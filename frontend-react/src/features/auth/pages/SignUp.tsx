@@ -31,7 +31,7 @@ export default function SignUp() {
     try {
       const created = await register({ email, password, full_name: fullName });
       if (created.is_active) {
-        navigate("/inspections");
+        navigate("/home");
       }
     } catch (err: any) {
       if (err?.response?.status === 403) {

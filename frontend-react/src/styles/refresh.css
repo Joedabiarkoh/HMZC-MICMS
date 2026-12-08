@@ -1,0 +1,48 @@
+/*
+  Visual refresh: colours and tables only (layout untouched). Loaded after the
+  feature stylesheets and scoped under .shell so it wins on specificity
+  without !important. Lighter table headers, softer rows, rounded status
+  pills, and a calmer navigation bar, in the spirit of modern certificate
+  platforms.
+*/
+
+.shell-header { font-family: "Segoe UI", Inter, Arial, sans-serif; background: var(--insp-deep-navy); box-shadow: 0 1px 0 rgba(255, 255, 255, .06); }
+.shell .shell-nav a { border-radius: 8px; }
+.shell .shell-nav a.active { background: #F5C518; color: var(--insp-deep-navy); }
+
+/* Tables: quiet header row instead of a solid navy band. */
+.shell table.finance-table,
+.shell table.users-table {
+  border-radius: 10px;
+  border-color: var(--insp-line);
+}
+.shell table.finance-table th,
+.shell table.users-table th {
+  background: var(--insp-steel-light);
+  color: var(--insp-steel);
+  font-weight: 700;
+  letter-spacing: .04em;
+  border-bottom: 1px solid var(--insp-line);
+}
+.shell table.finance-table td,
+.shell table.users-table td { border-bottom-color: #EDF0F2; }
+.shell table.finance-table tr:last-child td { border-bottom: none; }
+.shell table.finance-table tbody tr:hover td { background: #F3F6FA; }
+.shell table.finance-table a { color: var(--insp-navy); }
+
+/* Status pills: soft tint with dark text instead of solid white-on-colour. */
+.shell .finance-status-pill { text-transform: none; font-size: 11px; padding: 2px 10px; }
+.shell .finance-status-pill.draft { background: #EEF0F3; color: #4B5563; }
+.shell .finance-status-pill.sent,
+.shell .finance-status-pill.issued,
+.shell .finance-status-pill.pending_approval { background: var(--insp-amber-light); color: #7A4A08; }
+.shell .finance-status-pill.accepted,
+.shell .finance-status-pill.paid,
+.shell .finance-status-pill.received { background: var(--insp-green-light); color: #2F5A22; }
+.shell .finance-status-pill.rejected,
+.shell .finance-status-pill.void,
+.shell .finance-status-pill.cancelled { background: #FBEEEC; color: #8A2B21; }
+.shell .finance-status-pill.approved { background: #E2EEF7; color: #1D5A87; }
+.shell .finance-status-pill.closed { background: #E5E7EB; color: #374151; }
+
+.shell .finance-card { border-radius: 10px; }

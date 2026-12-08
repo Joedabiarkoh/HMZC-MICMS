@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import * as Sentry from "@sentry/react";
 import App from "./App";
 import "./styles/theme.css";
+import "./styles/refresh.css";
 
 // Optional — same "unset = skip silently" pattern as the backend's
 // SENTRY_DSN (see core/config.py). Vite bakes VITE_-prefixed env vars

@@ -54,7 +54,7 @@ export default function SignIn() {
       if (result.mfaRequired) {
         setChallengeToken(result.challengeToken);
       } else {
-        navigate("/inspections");
+        navigate("/home");
       }
     } catch {
       // error already captured in context
@@ -69,7 +69,7 @@ export default function SignIn() {
     setSubmitting(true);
     try {
       await verifyTwoFactor(challengeToken, code, rememberDevice);
-      navigate("/inspections");
+      navigate("/home");
     } catch {
       // error already captured in context
     } finally {

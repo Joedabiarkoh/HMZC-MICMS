@@ -14,6 +14,7 @@ import Reports from "./features/reports/pages/Reports";
 import InspectionWorkspace from "./features/inspections/pages/InspectionWorkspace";
 import CertificateLog from "./features/inspections/pages/CertificateLog";
 import OpenJobs from "./features/inspections/pages/OpenJobs";
+import Home from "./features/home/pages/Home";
 import VesselSearch from "./features/inspections/pages/VesselSearch";
 import VerifyCertificate from "./features/inspections/pages/VerifyCertificate";
 import SignIn from "./features/auth/pages/SignIn";
@@ -81,6 +82,7 @@ export default function App() {
 
           <Route element={<RequireAuth />}>
             <Route element={<AppShell />}>
+              <Route path="/home" element={<Home />} />
               <Route path="/account/change-password" element={<ChangePassword />} />
               <Route path="/account/two-factor" element={<TwoFactorSetup />} />
               <Route path="/account/signature" element={<MySignature />} />

@@ -1,0 +1,22 @@
+.home { font-family: "Segoe UI", Inter, Arial, sans-serif; max-width: 960px; margin: 0 auto; padding: 28px 20px 40px; color: var(--insp-text); }
+.home-title { font-size: 24px; font-weight: 700; color: var(--insp-navy); margin: 0 0 4px; }
+.home-sub { color: var(--insp-muted); font-size: 13.5px; margin: 0 0 20px; }
+
+.home-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.home-tile { display: flex; flex-direction: column; gap: 6px; background: #fff; border: 1px solid var(--insp-line); border-radius: 10px; padding: 14px 16px; text-decoration: none; color: inherit; }
+.home-tile:hover { border-color: var(--insp-navy); }
+.home-tile-label { font-size: 12px; color: var(--insp-muted); }
+.home-tile-value { font-size: 28px; font-weight: 700; color: var(--insp-navy); }
+
+.home-card { background: #fff; border: 1px solid var(--insp-line); border-radius: 10px; overflow: hidden; margin-bottom: 18px; }
+.home-card-head { padding: 11px 16px; font-weight: 700; font-size: 13.5px; color: var(--insp-navy); }
+.home-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--insp-line); font-size: 13px; }
+.home-empty { padding: 14px 16px; border-top: 1px solid var(--insp-line); color: var(--insp-muted); font-size: 13px; }
+
+.home-pill { flex-shrink: 0; padding: 3px 12px; border-radius: 14px; font-size: 12px; font-weight: 600; text-decoration: none; }
+.home-pill-warn { background: var(--insp-amber-light); color: #7A4A08; }
+.home-pill-info { background: var(--insp-steel-light); color: var(--insp-navy); }
+
+.home-links { display: flex; flex-wrap: wrap; gap: 10px; }
+.home-links a { background: var(--insp-navy); color: #fff; text-decoration: none; padding: 8px 14px; border-radius: 6px; font-size: 12.5px; font-weight: 600; }
+.home-links a:hover { background: var(--insp-deep-navy); }
