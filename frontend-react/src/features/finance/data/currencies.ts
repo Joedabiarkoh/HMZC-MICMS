@@ -18,6 +18,38 @@ export const CURRENCIES: CurrencyOption[] = [
   { code: "GHS", label: "Ghanaian Cedi", symbol: "GH₵" },
 ];
 
+// Catalog prices are USD, so a non-USD document is only correct with a real
+// exchange rate. A rate of 0 or exactly 1 means "not entered" (1 would print
+// USD amounts as if they were Kwanza), so the forms refuse to save with it.
+export function rateIsMissing(currency: string, rate: number): boolean {
+  return currency !== "USD" && !(rate > 0 && rate !== 1);
+}
+
+const RATES_KEY = "hmzc-fx-rates";
+
+// The last rate saved for a currency, pre-filled the next time that currency
+// is picked. Convenience only: storage can be unavailable, so never throw.
+export function rememberedRate(code: string): number {
+  try {
+    const all = JSON.parse(localStorage.getItem(RATES_KEY) || "{}");
+    const r = Number(all[code]);
+    return r > 0 ? r : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function rememberRate(code: string, rate: number): void {
+  if (code === "USD" || !(rate > 0 && rate !== 1)) return;
+  try {
+    const all = JSON.parse(localStorage.getItem(RATES_KEY) || "{}");
+    all[code] = rate;
+    localStorage.setItem(RATES_KEY, JSON.stringify(all));
+  } catch {
+    /* ignore */
+  }
+}
+
 export function currencySymbol(code: string): string {
   return CURRENCIES.find((c) => c.code === code)?.symbol || code + " ";
 }

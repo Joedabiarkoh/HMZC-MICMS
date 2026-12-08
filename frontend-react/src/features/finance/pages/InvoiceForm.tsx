@@ -14,7 +14,7 @@ import { queueInvoiceSave } from "../../../offline/syncQueue";
 import { DiscountType, FinanceItem, LineItem, InvoiceDoc } from "../types/finance.types";
 import { confirmAction } from "../../../components/ConfirmDialog";
 import { hasPermission, PERM } from "../../auth/types/auth.types";
-import { CURRENCIES, formatMoney } from "../data/currencies";
+import { CURRENCIES, formatMoney, rateIsMissing, rememberRate, rememberedRate } from "../data/currencies";
 import { computeTax, DEFAULT_IVA_RATE, DEFAULT_WITHHOLDING_RATE, ivaLabel, IVA_RATES, TAX_CURRENCY, TaxNature } from "../data/angolaTax";
 
 function generateInvoiceNo(existing: InvoiceDoc[]): string {
@@ -144,7 +144,18 @@ export default function InvoiceForm() {
     setLineItems((prev) => [...prev, newLineFromItem(item)]);
   }
 
+  // Catalog prices are USD, so a new currency starts with the last rate used
+  // for it (or empty) — never a silent 1, which would print USD as Kwanza.
+  function changeCurrency(code: string) {
+    setCurrency(code);
+    setExchangeRate(code === "USD" ? 1 : rememberedRate(code));
+  }
+
   async function handleSave(newStatus?: string) {
+    if (rateIsMissing(currency, exchangeRate)) {
+      setError(`Enter the exchange rate (1 USD = ? ${currency}) before saving — prices are in USD and need converting.`);
+      return;
+    }
     setSaving(true);
     setError("");
     const payload = {
@@ -173,6 +184,7 @@ export default function InvoiceForm() {
       setStatus(saved.status);
       setCurrency(saved.currency);
       setExchangeRate(saved.exchange_rate);
+      rememberRate(saved.currency, saved.exchange_rate);
       setLastKnownDoc(saved);
       setLocalOnly(false);
       await saveInvoiceToCache(saved, false);
@@ -278,7 +290,7 @@ export default function InvoiceForm() {
           <div className="finance-row2">
             <div className="finance-field">
               <label htmlFor="invoice-currency">Currency</label>
-              <select id="invoice-currency" value={currency} onChange={(e) => setCurrency(e.target.value)} disabled={!canEdit}>
+              <select id="invoice-currency" value={currency} onChange={(e) => changeCurrency(e.target.value)} disabled={!canEdit}>
                 {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.label}</option>)}
               </select>
             </div>
@@ -298,7 +310,8 @@ export default function InvoiceForm() {
             )}
           </div>
           {currency !== "USD" && (
-            <p style={{ fontSize: 11, color: "var(--insp-muted)", marginTop: -8 }}>
+            <p style={{ fontSize: 11, color: rateIsMissing(currency, exchangeRate) ? "var(--insp-red)" : "var(--insp-muted)", fontWeight: rateIsMissing(currency, exchangeRate) ? 700 : 400, marginTop: -8 }}>
+              {rateIsMissing(currency, exchangeRate) && <>Enter today's rate: prices are in USD, so a rate of {exchangeRate || 0} would not convert them to {currency}. </>}
               Prices are entered in USD above; the printed invoice will show {formatMoney(total, currency, exchangeRate)} (USD {total.toFixed(2)} @ {exchangeRate || 0}).
             </p>
           )}
