@@ -13,6 +13,22 @@ import {
 interface Props {
   jobNo: string;
   canEdit: boolean;
+  // Called after a document is added or removed, so a page showing this
+  // job's "missing documents" flag can refresh it.
+  onChanged?: () => void;
+}
+
+/**
+ * The "documents missing" flag shown beside a job wherever the job is listed.
+ * Documents are requested when a job is closed but never enforced: a job with
+ * either one missing is simply flagged here until someone attaches it.
+ */
+export function JobDocStatus({ job }: { job: { has_check_sheet: boolean; has_service_report: boolean } }) {
+  const missing = [!job.has_check_sheet && "check sheet", !job.has_service_report && "service report"].filter(Boolean) as string[];
+  if (missing.length === 0) {
+    return <span style={{ background: "var(--insp-green-light)", color: "#2F5A22", borderRadius: 10, padding: "2px 9px", fontSize: 10.5, fontWeight: 700, whiteSpace: "nowrap" }}>Documents complete</span>;
+  }
+  return <span style={{ background: "var(--insp-amber-light)", color: "#7A4A08", borderRadius: 10, padding: "2px 9px", fontSize: 10.5, fontWeight: 700, whiteSpace: "nowrap" }}>Missing: {missing.join(" and ")}</span>;
 }
 
 export function formatDocSize(bytes: number): string {
@@ -27,7 +43,7 @@ export function formatDocSize(bytes: number): string {
  * Shown under each job in the Certificate Log; works for open and closed
  * jobs alike (the paperwork often arrives after the job is closed).
  */
-export default function JobDocuments({ jobNo, canEdit }: Props) {
+export default function JobDocuments({ jobNo, canEdit, onChanged }: Props) {
   const [docs, setDocs] = useState<JobAttachment[] | null>(null);
   const [label, setLabel] = useState<string>(JOB_DOC_CHECK_SHEET);
   const [file, setFile] = useState<File | null>(null);
@@ -51,6 +67,7 @@ export default function JobDocuments({ jobNo, canEdit }: Props) {
       setFile(null);
       setInputKey((k) => k + 1);
       load();
+      onChanged?.();
     } catch (e: any) {
       setError(e?.response?.data?.detail || "Couldn't upload the file.");
     } finally {
@@ -63,6 +80,7 @@ export default function JobDocuments({ jobNo, canEdit }: Props) {
     try {
       await deleteJobAttachment(jobNo, d.id);
       setDocs((prev) => (prev || []).filter((x) => x.id !== d.id));
+      onChanged?.();
     } catch (e: any) {
       setError(e?.response?.data?.detail || "Couldn't remove the file.");
     }

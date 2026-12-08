@@ -480,6 +480,17 @@ table.insp-id-table td.insp-label-cell { background: #F4F6F7; font-weight: 700; 
 .lg-compact .insp-remarks-box { margin: 3px 0; padding: 4px 8px; }
 .lg-compact .insp-cert-title-row { margin: 2px 0 5px; }
 
+/* Requested directly: on the printed FFE and Calibration certificates, the
+   equipment detail cells (checklist, readings, item registers) must be the
+   same size as the Vessel / Certificate No cells: same 12.5px font, same
+   2px 6px padding and normal line height, instead of the 9px / 1px
+   print-chk default. Scoped to those two certificate types only
+   (.insp-uniform-cells, set in CertificatePreview.tsx). Column headings
+   stay slightly smaller (11px) so long uppercase titles still fit. */
+.lg-compact.insp-uniform-cells table.insp-print-chk { font-size: 12.5px; }
+.lg-compact.insp-uniform-cells table.insp-print-chk td { font-size: 12.5px; padding: 2px 6px; line-height: inherit; }
+.lg-compact.insp-uniform-cells table.insp-print-chk th { font-size: 11px; padding: 2px 6px; }
+
 /* Requested directly: "make the whole document layout just as the pdf
    loaded do not change the style" (the attached Test & Tag reference,
    Exam-Report-Sheet-1.pdf) — the app's usual card-style tables

@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "../inspections.css";
 import { useInspections } from "../hooks/useInspections";
@@ -8,7 +8,8 @@ import { groupCertificatesByVessel, reportTypeLabel, VesselGroup } from "../data
 import { hasPermission, PERM } from "../../auth/types/auth.types";
 import { confirmAction } from "../../../components/ConfirmDialog";
 import CloseJobDialog from "../components/CloseJobDialog";
-import JobDocuments from "../components/JobDocuments";
+import JobDocuments, { JobDocStatus } from "../components/JobDocuments";
+import { Job, listJobs } from "../services/jobs.api";
 import { exportRowsToCsv } from "../../../utils/exportCsv";
 
 /**
@@ -47,6 +48,15 @@ export default function CertificateLog() {
   // Job being closed — opens CloseJobDialog, which asks for the check sheet
   // and service report before closing.
   const [closeTarget, setCloseTarget] = useState("");
+  // Each job's document flags (check sheet / service report), shown beside
+  // the job so a missing one is visible without expanding anything.
+  const [jobsByNo, setJobsByNo] = useState<Record<string, Job>>({});
+  function loadJobFlags() {
+    listJobs()
+      .then((all) => setJobsByNo(Object.fromEntries(all.map((j) => [j.job_no, j]))))
+      .catch(() => { /* flags are optional here; the panel inside still shows what's missing */ });
+  }
+  useEffect(loadJobFlags, []);
 
   // Requested directly: "once the job is completed that job number
   // can be closed and no other certificate can be created using that
@@ -158,7 +168,7 @@ export default function CertificateLog() {
   return (
     <div className="inspections-page">
       {closeTarget && (
-        <CloseJobDialog jobNo={closeTarget} onCancel={() => setCloseTarget("")} onClosed={() => setCloseTarget("")} />
+        <CloseJobDialog jobNo={closeTarget} onCancel={() => setCloseTarget("")} onClosed={() => { setCloseTarget(""); loadJobFlags(); }} />
       )}
       <div className="insp-topbar">
         <div>
@@ -253,6 +263,7 @@ export default function CertificateLog() {
                               >
                                 <span>Job: {jobGroup.jobNo} ({jobGroup.certs.length} certificate{jobGroup.certs.length === 1 ? "" : "s"})</span>
                                 <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                                  {jobsByNo[jobGroup.jobNo] && <JobDocStatus job={jobsByNo[jobGroup.jobNo]} />}
                                   {/* jobs.create, not certificates.edit — matches
                                       backend-fastapi's close_job (api/routes/jobs.py),
                                       which requires JOB_CREATE. Was CERT_EDIT here,
@@ -275,7 +286,7 @@ export default function CertificateLog() {
                                 <div style={{ marginLeft: 16 }}>
                                   {/* Check sheet + service report kept with the job. */}
                                   {jobGroup.jobNo !== "(no job)" && (
-                                    <JobDocuments jobNo={jobGroup.jobNo} canEdit={hasPermission(user, PERM.JOB_CREATE)} />
+                                    <JobDocuments jobNo={jobGroup.jobNo} canEdit={hasPermission(user, PERM.JOB_CREATE)} onChanged={loadJobFlags} />
                                   )}
                                   {jobGroup.certsByType.map((typeGroup) => {
                                     const typeKey = `${jobKey}::${typeGroup.key}`;

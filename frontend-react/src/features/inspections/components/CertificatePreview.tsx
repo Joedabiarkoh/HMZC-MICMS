@@ -1210,7 +1210,7 @@ function FFECertificatePage({ cert, ffe }: { cert: InspectionCertificate; ffe: F
 
   return (
     <CertPageFrame cert={cert}>
-     <div className="lg-compact">
+     <div className="lg-compact insp-uniform-cells">
       <div className="insp-cert-title-row">
         <h2>Certificate &amp; Checklist</h2>
         <span className="insp-badge">{getEffectiveFFELabel(cfg, ffe).toUpperCase()}</span>
@@ -1386,7 +1386,7 @@ function CalibrationCertificatePage({ cert, calibration }: { cert: InspectionCer
          certificate with grouped technical fields (Flow Meter) is long
          enough that, at the default spacing, its sign-off fell alone onto
          a second page. */}
-     <div className="lg-compact">
+     <div className="lg-compact insp-uniform-cells">
       <div className="insp-cert-title-row">
         <h2>Calibration Certificate</h2>
         <span className="insp-badge">{cfg.label.toUpperCase()}</span>

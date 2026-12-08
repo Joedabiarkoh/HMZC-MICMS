@@ -77,8 +77,8 @@ export default function CloseJobDialog({ jobNo, onCancel, onClosed }: Props) {
       <div style={{ background: "#fff", borderRadius: 10, maxWidth: 480, width: "92%", padding: 22, boxShadow: "0 10px 40px rgba(0,0,0,.3)" }}>
         <div id="close-job-title" style={{ fontWeight: 700, fontSize: 15, color: "#1F3B5C", marginBottom: 6 }}>Close {jobNo}</div>
         <p style={{ fontSize: 13, color: "#243040", lineHeight: 1.5, marginBottom: 14 }}>
-          Please attach the check sheet used on board and the service report. They are saved with this job so they can be
-          viewed alongside its scope later. No new certificates can be created under the job once it's closed; certificates
+          Please attach the check sheet used on board and the service report for this job (one set for the whole job, not
+          for each certificate). They are saved with the job file so they can be viewed alongside its PO and scope later. No new certificates can be created under the job once it's closed; certificates
           already issued stay editable.
         </p>
 

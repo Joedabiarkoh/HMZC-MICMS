@@ -43,7 +43,7 @@ export default function Home() {
     ...closedMissingDocs.map((j): Item => ({
       key: `doc-${j.job_no}`,
       text: `${j.job_no} (${j.vessel_name}) is closed without ${!j.has_check_sheet && !j.has_service_report ? "a check sheet or service report" : !j.has_check_sheet ? "a check sheet" : "a service report"}`,
-      to: "/certificates/log",
+      to: "/jobs/open?status=closed&missing=1",
       action: "Add",
       tone: "warn",
     })),
@@ -67,7 +67,7 @@ export default function Home() {
           </Link>
         )}
         {canJobs && (
-          <Link to="/certificates/log" className="home-tile">
+          <Link to="/jobs/open?status=closed&missing=1" className="home-tile">
             <span className="home-tile-label">Closed, documents missing</span>
             <span className="home-tile-value">{jobs ? closedMissingDocs.length : "–"}</span>
           </Link>
