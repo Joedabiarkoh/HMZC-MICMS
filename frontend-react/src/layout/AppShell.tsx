@@ -131,10 +131,10 @@ export default function AppShell() {
   return (
     <div className="shell">
       <header className="shell-header">
-        <div className="shell-brand">
-          <img src={HMZC_LOGO_DATA_URI} alt="HMZC LTD" />
+        <button type="button" className="shell-brand" onClick={() => window.location.reload()} title="Refresh the page" aria-label="HMZC Certification Platform, refresh the page">
+          <img src={HMZC_LOGO_DATA_URI} alt="" />
           <span>HMZC Certification Platform</span>
-        </div>
+        </button>
         <button className="shell-menu-btn" onClick={() => setOpen((o) => !o)} aria-label="Toggle navigation menu" aria-expanded={open}>
           ☰
         </button>
