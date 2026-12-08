@@ -279,6 +279,14 @@
 .insp-field input, .insp-field select, .insp-field textarea {
   width: 100%; padding: 6px 8px; border: 1px solid #C9D1D8; border-radius: 5px; font-size: 12.5px;
 }
+/* FFE and Calibration: the inputs inside the equipment tables (checklist
+   results/comments, readings, equipment rows) match the Vessel / Certificate
+   No fields above exactly: same padding, border, radius and 12.5px font, so
+   every cell is the same height and size. */
+table.insp-cell-inputs input,
+table.insp-cell-inputs select {
+  width: 100%; padding: 6px 8px; border: 1px solid #C9D1D8; border-radius: 5px; font-size: 12.5px;
+}
 .insp-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .insp-help-note { font-size: 10.5px; color: var(--insp-muted); margin-top: 6px; line-height: 1.5; }
 

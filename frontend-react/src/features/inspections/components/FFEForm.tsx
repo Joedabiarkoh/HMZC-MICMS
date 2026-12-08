@@ -117,7 +117,7 @@ export default function FFEForm({ current, updateField, openCertificate }: Props
   const checklistTable = !!cfg.checklistItems?.length && (
     <fieldset className="insp-fieldset">
       <legend className="insp-legend">Description of Inspection/Tests</legend>
-      <table style={{ width: "100%", fontSize: 12, borderCollapse: "collapse" }}>
+      <table className="insp-cell-inputs" style={{ width: "100%", fontSize: 12, borderCollapse: "collapse" }}>
         <thead>
           <tr style={{ textAlign: "left", borderBottom: "1px solid #DCE1E5" }}>
             <th style={{ padding: "4px 6px", width: 32 }}>No</th>
@@ -248,7 +248,7 @@ export default function FFEForm({ current, updateField, openCertificate }: Props
       {!!cfg.readingsRows?.length && (
         <fieldset className="insp-fieldset">
           <legend className="insp-legend">Readings</legend>
-          <table style={{ width: "100%", fontSize: 12, borderCollapse: "collapse" }}>
+          <table className="insp-cell-inputs" style={{ width: "100%", fontSize: 12, borderCollapse: "collapse" }}>
             <thead>
               <tr style={{ textAlign: "left", borderBottom: "1px solid #DCE1E5" }}>
                 <th style={{ padding: "4px 6px" }}>Type of Vapor/Gas</th>
@@ -325,7 +325,7 @@ function ItemTable({
     <fieldset className="insp-fieldset">
       <legend className="insp-legend">{title}</legend>
       <div style={{ overflowX: "auto" }}>
-        <table style={{ width: "100%", fontSize: 12, borderCollapse: "collapse", minWidth: columns.length * 110 }}>
+        <table className="insp-cell-inputs" style={{ width: "100%", fontSize: 12, borderCollapse: "collapse", minWidth: columns.length * 110 }}>
           <thead>
             <tr style={{ textAlign: "left", borderBottom: "1px solid #DCE1E5" }}>
               <th style={{ padding: "4px 6px", width: 30 }}>#</th>
