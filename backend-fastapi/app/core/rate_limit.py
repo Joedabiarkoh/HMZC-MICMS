@@ -1,3 +1,4 @@
+import os
 import time
 from collections import defaultdict
 from typing import Dict, List
@@ -27,9 +28,33 @@ MAX_ATTEMPTS_PER_WINDOW = 10
 _attempts: Dict[str, List[float]] = defaultdict(list)
 
 
+def _trust_forwarded_for() -> bool:
+    # Behind Railway's proxy every request arrives from the proxy's own
+    # address, so counting by request.client.host put EVERY visitor in one
+    # shared bucket (10 sign-ins a minute company-wide, and one attacker could
+    # lock everyone out). On Railway (RAILWAY_ENVIRONMENT is set) the real
+    # client is in X-Forwarded-For. Override with TRUST_FORWARDED_FOR=true/false.
+    explicit = os.getenv("TRUST_FORWARDED_FOR")
+    if explicit is not None:
+        return explicit.strip().lower() in ("1", "true", "yes")
+    return bool(os.getenv("RAILWAY_ENVIRONMENT"))
+
+
+def client_ip(request: Request) -> str:
+    """The caller's real IP. When trusting a proxy, uses the LAST
+    X-Forwarded-For entry: the one our own proxy appended. Earlier entries are
+    whatever the client claimed, so using the first would let an attacker
+    dodge the limiter by sending a fake header."""
+    if _trust_forwarded_for():
+        forwarded = request.headers.get("x-forwarded-for", "")
+        parts = [p.strip() for p in forwarded.split(",") if p.strip()]
+        if parts:
+            return parts[-1]
+    return request.client.host if request.client else "unknown"
+
+
 def _client_key(request: Request, prefix: str) -> str:
-    ip = request.client.host if request.client else "unknown"
-    return f"{prefix}:{ip}"
+    return f"{prefix}:{client_ip(request)}"
 
 
 def check_rate_limit(request: Request, prefix: str) -> None:

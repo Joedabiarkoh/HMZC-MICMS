@@ -6,6 +6,7 @@ from typing import Optional
 from fastapi import Request
 from sqlalchemy.orm import Session
 
+from app.core.rate_limit import client_ip
 from app.models.trusted_device import TrustedDevice
 
 # Requested directly: 2FA asking for a code on every single sign-in was
@@ -44,7 +45,7 @@ def create_trusted_device(db: Session, user_id: int, request: Request) -> str:
         user_id=user_id,
         token_hash=_hash(raw_token),
         user_agent=request.headers.get("user-agent"),
-        ip_address=request.client.host if request.client else None,
+        ip_address=client_ip(request),
         expires_at=datetime.now(timezone.utc) + timedelta(days=TRUSTED_DEVICE_DAYS),
     )
     db.add(device)

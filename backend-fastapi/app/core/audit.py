@@ -3,6 +3,7 @@ from typing import Optional
 from fastapi import Request
 from sqlalchemy.orm import Session
 
+from app.core.rate_limit import client_ip
 from app.models.audit_log import AuditLog
 
 
@@ -29,7 +30,7 @@ def record_audit(
             resource_type=resource_type,
             resource_id=resource_id,
             detail=detail,
-            ip_address=request.client.host if request.client else None,
+            ip_address=client_ip(request),
         )
         db.add(entry)
         db.commit()

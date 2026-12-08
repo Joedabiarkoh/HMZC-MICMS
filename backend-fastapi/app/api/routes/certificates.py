@@ -358,7 +358,10 @@ def verify_certificate(cert_no: str, request: Request, db: Session = Depends(get
         imo_no=cert.imo_no,
         status=cert.status,
         date_of_servicing=cert.date_of_servicing,
-        issued_by_name=(cert.issued_by.full_name or cert.issued_by.email) if cert.issued_by else None,
+        # Name only. This endpoint is public, so never fall back to the
+        # issuer's email address (that would hand staff emails to anyone who
+        # can guess a certificate number).
+        issued_by_name=cert.issued_by.full_name if cert.issued_by else None,
         issued_at=cert.created_at,
     )
 

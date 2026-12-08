@@ -232,6 +232,16 @@ def verify_two_factor(
     if not user or not user.two_factor_enabled or not user.is_active:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired sign-in session. Please sign in again.")
 
+    # Per-account limit on wrong codes, same counter and lockout as wrong
+    # passwords: the per-IP limiter alone still allowed ~50 guesses per
+    # sign-in session against a 6-digit code.
+    if is_locked(user):
+        minutes_left = max(1, lock_remaining_seconds(user) // 60 + 1)
+        raise HTTPException(
+            status_code=status.HTTP_423_LOCKED,
+            detail=f"This account is temporarily locked after too many failed attempts. Try again in about {minutes_left} minute{'s' if minutes_left != 1 else ''}, or contact an administrator to unlock it now.",
+        )
+
     verified = False
     if looks_like_totp_code(payload.code):
         verified = verify_totp_code(user.totp_secret, payload.code)
@@ -243,8 +253,10 @@ def verify_two_factor(
             verified = True
 
     if not verified:
+        register_failed_attempt(db, user)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect authentication code.")
 
+    reset_failed_attempts(db, user)
     device_token = create_trusted_device(db, user.id, request) if payload.remember_device else None
 
     access_token = create_access_token({"sub": str(user.id), "tv": user.token_version})
