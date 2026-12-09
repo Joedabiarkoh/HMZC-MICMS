@@ -72,8 +72,8 @@ Compare counts with production, then copy needed rows across with
 1. In Railway, stop the `hmzc-backend` service (or scale it to zero) so
    nothing writes during the restore.
 2. Get the public connection URL of the Postgres service the backend uses
-   (check the backend's `DATABASE_URL` reference to see which one:
-   `Postgres` or `Postgres-P6S1`).
+   (the live database is the `Postgres` service; the old `Postgres-P6S1`
+   was deleted).
 3. Restore, replacing existing objects:
 
 ```bash
@@ -113,12 +113,51 @@ Do section 1, then 2A, at least once after setup and again every quarter. A
 backup that has never been restored is not proven. Record the date and the
 result below.
 
+### Automated drill: `scripts/restore_test.py`
+
+The script does the whole drill for you: lists the newest database, photos and
+documents backups (fails if the database dump is older than 36 hours or tiny),
+downloads the dump, restores it into a throwaway database on a scratch
+Postgres, checks the key tables hold data, prints the row counts and migration
+version, and drops the throwaway database. It only reads the bucket and never
+touches production.
+
+You need `pg_restore` on PATH, a scratch Postgres you can create databases on
+(a local install is fine), and the four bucket settings from the Railway
+bucket's Credentials tab.
+
+```bash
+cd backend-fastapi
+export BACKUP_S3_ENDPOINT=https://t3.storageapi.dev
+export BACKUP_S3_BUCKET=hmzc-backups-iyy8fkefcwyk
+export BACKUP_S3_ACCESS_KEY_ID=...
+export BACKUP_S3_SECRET_ACCESS_KEY=...
+python scripts/restore_test.py --scratch-url postgresql://postgres:PASSWORD@localhost:5432/postgres
+```
+
+Exit code 0 and a final `PASS` line mean the newest backup restores and
+contains data. Use `--dump file.dump` to test a dump you already downloaded,
+`--keep` to keep the restored database for inspection, and `--max-age-hours`
+to change the freshness limit. Never point `--scratch-url` at the production
+database server.
+
+Run it weekly for the first month, then monthly, and record each run in the
+table below.
+
 | Date | Backup file used | Restored OK? | Who |
 |------|------------------|--------------|-----|
 |      |                  |              |     |
 
 ## Other safety nets
 
-Railway volume snapshots are separate from this and are configured per service
-in the Railway dashboard. Check that the two Postgres services have a schedule
-if you want a second layer.
+Railway's own volume backups need a Pro workspace, and this workspace is not
+Pro, so **the bucket backup described above is the only backup**. Two
+consequences:
+
+- Confirm it is running: the newest `database/` object should be under 24
+  hours old (the restore-test script reports this, or call
+  `POST /api/backup/run` as an admin and check the bucket).
+- The bucket lives inside the same Railway account as the database, so a
+  locked account or deleted project would take both. Once a week, download the
+  newest dump (section 1) and keep a copy somewhere outside Railway (an
+  external drive or another cloud storage account).
