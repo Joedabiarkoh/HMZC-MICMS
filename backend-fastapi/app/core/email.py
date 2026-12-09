@@ -1,5 +1,7 @@
 import logging
 import smtplib
+from email import encoders
+from email.mime.base import MIMEBase
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
@@ -30,7 +32,13 @@ def is_email_configured() -> bool:
     return bool(settings.SMTP_HOST and settings.SMTP_USERNAME and settings.SMTP_PASSWORD and settings.SMTP_FROM_EMAIL)
 
 
-def send_email(to_email: str, subject: str, text_body: str, html_body: str = "") -> bool:
+def send_email(
+    to_email: str,
+    subject: str,
+    text_body: str,
+    html_body: str = "",
+    attachments: list[tuple[str, bytes, str]] | None = None,
+) -> bool:
     """
     Returns True if the message was handed off to the SMTP server
     successfully, False otherwise (including "not configured at all" —
@@ -48,13 +56,26 @@ def send_email(to_email: str, subject: str, text_body: str, html_body: str = "")
         )
         return False
 
-    msg = MIMEMultipart("alternative")
+    body = MIMEMultipart("alternative")
+    body.attach(MIMEText(text_body, "plain"))
+    if html_body:
+        body.attach(MIMEText(html_body, "html"))
+    if attachments:
+        # `attachments` are (filename, bytes, "maintype/subtype") triples, e.g. a PDF.
+        msg = MIMEMultipart("mixed")
+        msg.attach(body)
+        for filename, data, mimetype in attachments:
+            maintype, _, subtype = mimetype.partition("/")
+            part = MIMEBase(maintype or "application", subtype or "octet-stream")
+            part.set_payload(data)
+            encoders.encode_base64(part)
+            part.add_header("Content-Disposition", "attachment", filename=filename)
+            msg.attach(part)
+    else:
+        msg = body
     msg["Subject"] = subject
     msg["From"] = settings.SMTP_FROM_EMAIL
     msg["To"] = to_email
-    msg.attach(MIMEText(text_body, "plain"))
-    if html_body:
-        msg.attach(MIMEText(html_body, "html"))
 
     try:
         with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=10) as server:

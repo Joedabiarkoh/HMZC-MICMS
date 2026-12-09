@@ -96,6 +96,8 @@ export interface FinanceUser {
 export interface QuotationDoc {
   id: number;
   quotation_no: string;
+  // Set once the quotation is sent/accepted and has become an invoice.
+  invoice_no?: string | null;
   customer: string;
   vessel_name: string | null;
   imo_no: string | null;

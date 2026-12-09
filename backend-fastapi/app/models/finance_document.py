@@ -74,6 +74,13 @@ class Quotation(BaseModel):
 
     issued_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     issued_by = relationship("User")
+    # Invoices created from this quotation (see api/routes/finance.py,
+    # _ensure_invoice_for_quotation). Read-only: invoices are written via their own routes.
+    invoices = relationship("Invoice", primaryjoin="Quotation.id == Invoice.quotation_id", viewonly=True, order_by="Invoice.id")
+
+    @property
+    def invoice_no(self):
+        return self.invoices[0].invoice_no if self.invoices else None
 
     version = Column(Integer, nullable=False, default=1)
     created_at = Column(DateTime(timezone=True), server_default=func.now())

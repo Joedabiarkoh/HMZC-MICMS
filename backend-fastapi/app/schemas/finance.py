@@ -161,6 +161,8 @@ class QuotationResponse(BaseModel):
     currency: str = "USD"
     exchange_rate: float = 1.0
     conditions: List[str] = []
+    # Number of the invoice created when this quotation was sent/accepted, if any.
+    invoice_no: Optional[str] = None
     issued_by: Optional[UserResponse] = None
     version: int
     created_at: datetime
@@ -168,6 +170,11 @@ class QuotationResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class EmailDocumentRequest(BaseModel):
+    to_email: str
+    message: str = ""
 
 
 # ---- Invoices ----

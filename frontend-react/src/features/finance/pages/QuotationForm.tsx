@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import "../finance.css";
+import EmailDocumentDialog from "../components/EmailDocumentDialog";
 import { useAuth } from "../../../context/AuthContext";
 import ItemPicker from "../components/ItemPicker";
 import LineItemsEditor, { newLineFromItem, computeDocumentTotals } from "../components/LineItemsEditor";
@@ -65,6 +66,7 @@ export default function QuotationForm() {
   // See InvoiceForm.tsx's identical fields for why these exist.
   const [lastKnownDoc, setLastKnownDoc] = useState<QuotationDoc | null>(null);
   const [localOnly, setLocalOnly] = useState(false);
+  const [emailOpen, setEmailOpen] = useState(false);
 
   function applyQuotation(found: QuotationDoc) {
     setDocNo(found.quotation_no);
@@ -219,6 +221,13 @@ export default function QuotationForm() {
       <h1>{quotationNo ? `Quotation ${docNo}` : "New Quotation"}</h1>
       <p className="finance-subtitle">HMZC LTD — Marine Engineering Services</p>
       {error && <div className="no-print" style={{ background: "#FBEEEC", border: "1px solid var(--insp-red)", color: "#7A241B", borderRadius: 6, padding: "8px 12px", fontSize: 12, marginBottom: 12 }}>{error}</div>}
+      {emailOpen && quotationNo && <EmailDocumentDialog kind="quotation" docNo={quotationNo} customer={customer} onClose={() => setEmailOpen(false)} />}
+      {lastKnownDoc?.invoice_no && (
+        <div className="no-print" style={{ background: "#EEF6EA", border: "1px solid #4C7A3A", color: "#2F5A24", borderRadius: 6, padding: "8px 12px", fontSize: 12.5, marginBottom: 12 }}>
+          This quotation is {status} and has become invoice{" "}
+          <Link to={`/finance/invoices/${encodeURIComponent(lastKnownDoc.invoice_no)}`}>{lastKnownDoc.invoice_no}</Link> in the Invoices section.
+        </div>
+      )}
       {localOnly && !error && (
         <div className="no-print" style={{ background: "#FFF7E0", border: "1px solid #D9A441", color: "#7A5B1B", borderRadius: 6, padding: "8px 12px", fontSize: 12, marginBottom: 12 }}>
           Saved on this device — waiting to sync to the server. It'll update automatically once that happens.
@@ -304,6 +313,7 @@ export default function QuotationForm() {
             {canEdit && <button className="finance-btn finance-btn-primary" disabled={saving} onClick={() => handleSave("sent")}>Mark as Sent</button>}
             <button className="finance-btn finance-btn-outline" onClick={() => window.print()}>Print</button>
             {quotationNo && <button className="finance-btn finance-btn-outline" onClick={() => downloadQuotationPdf(quotationNo)}>Download PDF</button>}
+            {quotationNo && canEdit && !localOnly && <button className="finance-btn finance-btn-outline" onClick={() => setEmailOpen(true)}>Email</button>}
             {quotationNo && hasPermission(user, PERM.FIN_DELETE) && <button className="finance-btn finance-btn-danger" onClick={handleDelete}>Delete</button>}
           </div>
         </div>

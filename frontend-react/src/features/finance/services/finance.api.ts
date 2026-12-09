@@ -283,6 +283,11 @@ export async function openInvoicePdf(invoiceNo: string): Promise<void> {
   }
 }
 
+/** Email the document's PDF straight from the server. Throws with the server's plain-language reason. */
+export async function emailDocument(kind: "quotation" | "invoice", docNo: string, toEmail: string, message: string): Promise<void> {
+  await api.post(`/finance/${kind === "quotation" ? "quotations" : "invoices"}/${encodeURIComponent(docNo)}/email`, { to_email: toEmail, message });
+}
+
 export async function downloadQuotationPdf(quotationNo: string): Promise<void> {
   const safeNo = quotationNo.replace(/\//g, "_");
   await downloadBlob(`/finance/quotations/${encodeURIComponent(quotationNo)}/pdf`, `${safeNo}.pdf`);

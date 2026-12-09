@@ -1,15 +1,18 @@
 import io
+import re
 import zipfile
 from datetime import datetime, timezone
 from typing import List
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import update
 from sqlalchemy.orm import Session, joinedload
 
-from app.core.angola_tax import normalise_tax_fields
+from app.core.angola_tax import DEFAULT_IVA_RATE, normalise_tax_fields
 from app.api.deps import require_permission
+from app.core.audit import record_audit
+from app.core.email import is_email_configured, send_email
 from app.core.config import settings
 from app.core.database import get_database
 from app.core.file_storage import delete_upload, read_upload, save_upload
@@ -24,6 +27,7 @@ from app.models.notification_settings import get_notification_settings
 from app.models.user import User
 from app.schemas.finance import (
     DashboardSummary,
+    EmailDocumentRequest,
     ExpenseCreate,
     ExpenseResponse,
     FinanceItemCreate,
@@ -192,6 +196,97 @@ def _apply_versioned_update(db: Session, model, filter_clause, existing_version:
         )
 
 
+_EMAIL_RE = re.compile(r"^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$")
+
+
+def _clean_recipient(to_email: str) -> str:
+    to_email = (to_email or "").strip()
+    if not _EMAIL_RE.match(to_email):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Enter a valid email address.")
+    return to_email
+
+
+def _email_document(
+    request: Request,
+    db: Session,
+    user: User,
+    body: EmailDocumentRequest,
+    doc,
+    doc_no: str,
+    label: str,
+    pdf_bytes: bytes,
+) -> dict:
+    to_email = _clean_recipient(body.to_email)
+    if not is_email_configured():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Email isn't set up on this server yet, so it can't be sent from here. Download the PDF and send it yourself, or ask an administrator to configure SMTP.",
+        )
+    company = get_notification_settings(db)
+    company_name = getattr(company, "company_legal_name", None) or "HMZC"
+    note = (body.message or "").strip()[:2000]
+    subject = f"{label} {doc_no} from {company_name}"
+    text = (
+        f"Dear {doc.customer},\n\n"
+        f"{note + chr(10) + chr(10) if note else ''}"
+        f"Please find attached {label.lower()} {doc_no}"
+        f"{' for ' + doc.vessel_name if doc.vessel_name else ''}.\n\n"
+        f"Kind regards,\n{user.full_name or company_name}\n{company_name}"
+    )
+    safe_no = doc_no.replace("/", "_")
+    ok = send_email(to_email, subject, text, attachments=[(f"{safe_no}.pdf", pdf_bytes, "application/pdf")])
+    if not ok:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="The email couldn't be sent. Check the address and try again, or download the PDF instead.")
+    record_audit(db, request, f"{label.lower()}.email", user_id=user.id, resource_type=label.lower(), resource_id=doc_no, detail=f"Emailed to {to_email}")
+    return {"sent": True, "to_email": to_email}
+
+
+def _next_invoice_no(db: Session) -> str:
+    # Same format as the invoice form's own generator: INV/HMZC/YYYYMMDD-NNN.
+    ymd = datetime.now(timezone.utc).strftime("%Y%m%d")
+    count = db.query(Invoice).filter(Invoice.invoice_no.contains(ymd)).count() + 1
+    while True:
+        candidate = f"INV/HMZC/{ymd}-{count:03d}"
+        if not db.query(Invoice).filter(Invoice.invoice_no == candidate).first():
+            return candidate
+        count += 1
+
+
+def _ensure_invoice_for_quotation(db: Session, quotation: Quotation, current_user: User) -> None:
+    """When a quotation is sent or accepted it becomes an invoice: create a draft invoice
+    copying it (once only). The quotation stays as the record of what was offered."""
+    if quotation.status not in ("sent", "accepted"):
+        return
+    if db.query(Invoice).filter(Invoice.quotation_id == quotation.id).first():
+        return
+    tax_nature, iva_rate, withholding_rate = normalise_tax_fields(quotation.currency, "service", DEFAULT_IVA_RATE, 0.0)
+    db.add(
+        Invoice(
+            invoice_no=_next_invoice_no(db),
+            quotation_id=quotation.id,
+            customer=quotation.customer,
+            vessel_name=quotation.vessel_name,
+            imo_no=quotation.imo_no,
+            status="draft",
+            line_items=quotation.line_items,
+            subtotal=quotation.subtotal,
+            overall_discount_type=quotation.overall_discount_type,
+            overall_discount_percent=quotation.overall_discount_percent,
+            overall_discount_amount=quotation.overall_discount_amount,
+            discount_total=quotation.discount_total,
+            total=quotation.total,
+            currency=quotation.currency,
+            exchange_rate=quotation.exchange_rate,
+            tax_nature=tax_nature,
+            iva_rate=iva_rate,
+            withholding_rate=withholding_rate,
+            issued_by_id=current_user.id,
+        )
+    )
+    db.commit()
+    db.expire(quotation)
+
+
 def _can_edit(record_issued_by_id: int | None, current_user: User) -> bool:
     # Admins can edit any finance record; a Finance-role user can edit
     # their own. Matches the "admin must have power to work on the
@@ -262,6 +357,7 @@ def save_quotation(
         )
         db.commit()
         db.refresh(existing)
+        _ensure_invoice_for_quotation(db, existing, current_user)
         return existing
 
     quotation = Quotation(
@@ -285,6 +381,7 @@ def save_quotation(
     db.add(quotation)
     db.commit()
     db.refresh(quotation)
+    _ensure_invoice_for_quotation(db, quotation, current_user)
     return quotation
 
 
@@ -304,6 +401,8 @@ def delete_quotation(quotation_no: str, db: Session = Depends(get_database), _us
     q = db.query(Quotation).filter(Quotation.quotation_no == quotation_no).first()
     if not q:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Quotation not found")
+    # An invoice created from this quotation outlives it: just unlink it.
+    db.execute(update(Invoice).where(Invoice.quotation_id == q.id).values(quotation_id=None))
     db.delete(q)
     db.commit()
 
@@ -325,6 +424,21 @@ def download_quotation_pdf(
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{safe_no}.pdf"'},
     )
+
+
+@router.post("/quotations/{quotation_no:path}/email")
+def email_quotation(
+    quotation_no: str,
+    body: EmailDocumentRequest,
+    request: Request,
+    db: Session = Depends(get_database),
+    user: User = Depends(require_permission(FIN_EDIT)),
+):
+    q = db.query(Quotation).options(joinedload(Quotation.issued_by)).filter(Quotation.quotation_no == quotation_no).first()
+    if not q:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Quotation not found")
+    pdf_bytes = build_document_pdf(q, "QUOTATION", get_notification_settings(db))
+    return _email_document(request, db, user, body, q, quotation_no, "Quotation", pdf_bytes)
 
 
 # ============================================================
@@ -585,6 +699,28 @@ def download_invoice_pdf(
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{safe_no}.pdf"'},
     )
+
+
+@router.post("/invoices/{invoice_no:path}/email")
+def email_invoice(
+    invoice_no: str,
+    body: EmailDocumentRequest,
+    request: Request,
+    db: Session = Depends(get_database),
+    user: User = Depends(require_permission(FIN_EDIT)),
+):
+    invoice = db.query(Invoice).options(joinedload(Invoice.issued_by)).filter(Invoice.invoice_no == invoice_no).first()
+    if not invoice:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invoice not found")
+    pdf_bytes = build_document_pdf(invoice, "INVOICE", get_notification_settings(db))
+    attachments = db.query(InvoiceAttachment).filter(InvoiceAttachment.invoice_id == invoice.id).all()
+    if attachments:
+        payloads = [
+            (read_upload(settings.ATTACHMENTS_DIR, a.stored_filename), a.content_type, a.original_filename)
+            for a in attachments
+        ]
+        pdf_bytes = merge_pdf_with_attachments(pdf_bytes, payloads)
+    return _email_document(request, db, user, body, invoice, invoice_no, "Invoice", pdf_bytes)
 
 
 @router.delete("/invoices/{invoice_no:path}/attachments/{attachment_id}", status_code=status.HTTP_204_NO_CONTENT)

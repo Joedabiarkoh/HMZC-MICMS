@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import "../finance.css";
+import EmailDocumentDialog from "../components/EmailDocumentDialog";
 import { useAuth } from "../../../context/AuthContext";
 import ItemPicker from "../components/ItemPicker";
 import LineItemsEditor, { newLineFromItem, computeDocumentTotals } from "../components/LineItemsEditor";
@@ -8,7 +9,7 @@ import OverallDiscountField from "../components/OverallDiscountField";
 import FinanceDocumentPreview from "../components/FinanceDocumentPreview";
 import InvoiceAttachments from "../components/InvoiceAttachments";
 import StagedInvoiceAttachments, { StagedAttachment } from "../components/StagedInvoiceAttachments";
-import { listInvoices, saveInvoice, deleteInvoice, openInvoicePdf, uploadInvoiceAttachment, DocumentConflictError } from "../services/finance.api";
+import { listInvoices, saveInvoice, deleteInvoice, openInvoicePdf, downloadInvoicePdf, uploadInvoiceAttachment, DocumentConflictError } from "../services/finance.api";
 import { getCachedInvoice, saveInvoiceToCache, buildPendingInvoiceDoc } from "../services/finance.storage";
 import { queueInvoiceSave } from "../../../offline/syncQueue";
 import { DiscountType, FinanceItem, LineItem, InvoiceDoc } from "../types/finance.types";
@@ -66,6 +67,7 @@ export default function InvoiceForm() {
   const [issuedAt, setIssuedAt] = useState<string | null>(null);
   const [issuedById, setIssuedById] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
+  const [emailOpen, setEmailOpen] = useState(false);
   const [error, setError] = useState("");
   // The last full InvoiceDoc this form actually had in hand (from the
   // server or the local cache), used as the base when an offline save
@@ -255,6 +257,7 @@ export default function InvoiceForm() {
     <div className="finance-page">
       <h1>{invoiceNo ? `Invoice ${docNo}` : "New Invoice"}</h1>
       <p className="finance-subtitle">HMZC LTD — Marine Engineering Services</p>
+      {emailOpen && invoiceNo && <EmailDocumentDialog kind="invoice" docNo={invoiceNo} customer={customer} onClose={() => setEmailOpen(false)} />}
       {error && <div className="no-print" style={{ background: "#FBEEEC", border: "1px solid var(--insp-red)", color: "#7A241B", borderRadius: 6, padding: "8px 12px", fontSize: 12, marginBottom: 12 }}>{error}</div>}
       {localOnly && !error && (
         <div className="no-print" style={{ background: "#FFF7E0", border: "1px solid #D9A441", color: "#7A5B1B", borderRadius: 6, padding: "8px 12px", fontSize: 12, marginBottom: 12 }}>
@@ -396,6 +399,8 @@ export default function InvoiceForm() {
                 available once the invoice is actually saved, same
                 gating as the Supporting Documents section itself. */}
             {invoiceNo && <button className="finance-btn finance-btn-outline" onClick={() => openInvoicePdf(invoiceNo)}>Print / Save (with Attachments)</button>}
+            {invoiceNo && <button className="finance-btn finance-btn-outline" onClick={() => downloadInvoicePdf(invoiceNo)}>Download PDF</button>}
+            {invoiceNo && canEdit && <button className="finance-btn finance-btn-outline" onClick={() => setEmailOpen(true)}>Email</button>}
             {invoiceNo && hasPermission(user, PERM.FIN_DELETE) && <button className="finance-btn finance-btn-danger" onClick={handleDelete}>Delete</button>}
           </div>
         </div>
