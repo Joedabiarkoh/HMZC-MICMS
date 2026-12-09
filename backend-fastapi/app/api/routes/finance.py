@@ -234,7 +234,12 @@ def _email_document(
         f"Kind regards,\n{user.full_name or company_name}\n{company_name}"
     )
     safe_no = doc_no.replace("/", "_")
-    ok = send_email(to_email, subject, text, attachments=[(f"{safe_no}.pdf", pdf_bytes, "application/pdf")])
+    ok = send_email(
+        to_email, subject, text,
+        attachments=[(f"{safe_no}.pdf", pdf_bytes, "application/pdf")],
+        sender_name=user.full_name or "",
+        sender_email=user.email,
+    )
     if not ok:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="The email couldn't be sent. Check the address and try again, or download the PDF instead.")
     record_audit(db, request, f"{label.lower()}.email", user_id=user.id, resource_type=label.lower(), resource_id=doc_no, detail=f"Emailed to {to_email}")

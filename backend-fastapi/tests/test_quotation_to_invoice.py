@@ -70,8 +70,8 @@ def test_email_sends_pdf_attachment(client, admin_token, monkeypatch):
     sent = {}
     monkeypatch.setattr("app.api.routes.finance.is_email_configured", lambda: True)
 
-    def fake_send(to, subject, text, html="", attachments=None):
-        sent.update(to=to, subject=subject, attachments=attachments)
+    def fake_send(to, subject, text, html="", attachments=None, sender_name="", sender_email=""):
+        sent.update(to=to, subject=subject, attachments=attachments, sender_email=sender_email)
         return True
 
     monkeypatch.setattr("app.api.routes.finance.send_email", fake_send)
@@ -79,5 +79,6 @@ def test_email_sends_pdf_attachment(client, admin_token, monkeypatch):
     r = client.post("/api/finance/invoices/INV/HMZC/C2I-001/email", json={"to_email": "buyer@example.com", "message": "Thanks"}, headers=h)
     assert r.status_code == 200, r.text
     assert sent["to"] == "buyer@example.com"
+    assert sent["sender_email"]  # the signed-in user's own account email
     name, data, mime = sent["attachments"][0]
     assert name == "INV_HMZC_C2I-001.pdf" and mime == "application/pdf" and data.startswith(b"%PDF")

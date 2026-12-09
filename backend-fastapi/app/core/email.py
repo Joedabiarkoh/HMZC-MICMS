@@ -2,6 +2,7 @@ import logging
 import smtplib
 from email import encoders
 from email.mime.base import MIMEBase
+from email.utils import formataddr
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
@@ -38,6 +39,8 @@ def send_email(
     text_body: str,
     html_body: str = "",
     attachments: list[tuple[str, bytes, str]] | None = None,
+    sender_name: str = "",
+    sender_email: str = "",
 ) -> bool:
     """
     Returns True if the message was handed off to the SMTP server
@@ -74,7 +77,17 @@ def send_email(
     else:
         msg = body
     msg["Subject"] = subject
-    msg["From"] = settings.SMTP_FROM_EMAIL
+    # When a person is sending (an invoice, say) the mail is shown as theirs: their
+    # name as the sender and their account email as Reply-To, so the customer's reply
+    # goes to them. The From ADDRESS stays the company mailbox unless
+    # SMTP_SEND_AS_USER is on, because most providers reject or spam-flag a From
+    # address they don't host or haven't verified.
+    from_address = settings.SMTP_FROM_EMAIL
+    if sender_email and settings.SMTP_SEND_AS_USER:
+        from_address = sender_email
+    msg["From"] = formataddr((sender_name, from_address)) if sender_name else from_address
+    if sender_email:
+        msg["Reply-To"] = formataddr((sender_name, sender_email)) if sender_name else sender_email
     msg["To"] = to_email
 
     try:

@@ -56,6 +56,9 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: Optional[str] = None
     SMTP_FROM_EMAIL: Optional[str] = None
     SMTP_USE_TLS: bool = True
+    # Show the sending user's own address in From (not just Reply-To) on invoice/
+    # quotation emails. Only turn on if the SMTP provider allows that sender.
+    SMTP_SEND_AS_USER: bool = False
 
     # Interactive API documentation (/docs, /redoc, /openapi.json) is OFF
     # unless this is explicitly turned on. Found during a hosting review:
