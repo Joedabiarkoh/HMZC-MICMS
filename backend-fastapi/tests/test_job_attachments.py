@@ -9,7 +9,7 @@ def _admin(token):
 
 
 def _job(client, h, vessel="MV Docs Test"):
-    r = client.post("/api/jobs", json={"vessel_name": vessel, "po_number": "PO-DOCS-1"}, headers=h)
+    r = client.post("/api/jobs", json={"vessel_name": vessel, "title": "Test job", "po_number": "PO-DOCS-1"}, headers=h)
     assert r.status_code == 200, r.text
     return r.json()
 

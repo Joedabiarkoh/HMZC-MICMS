@@ -32,7 +32,7 @@ def test_create_job_with_po_pending_requires_customer_name(client, admin_token):
     headers = {"Authorization": f"Bearer {admin_token}"}
     response = client.post(
         "/api/jobs",
-        json={"vessel_name": "MV Pending PO", "po_pending": True},
+        json={"vessel_name": "MV Pending PO", "po_pending": True, "title": "T"},
         headers=headers,
     )
     assert response.status_code == 422, response.text
@@ -47,9 +47,9 @@ def test_job_no_gets_letter_suffix_for_same_vessel_same_day(client, admin_token)
     colliding or being silently merged with the first.
     """
     headers = {"Authorization": f"Bearer {admin_token}"}
-    first = client.post("/api/jobs", json={"vessel_name": "MV Repeat Visitor", "po_number": "PO-001"}, headers=headers)
+    first = client.post("/api/jobs", json={"vessel_name": "MV Repeat Visitor", "title": "Test job", "po_number": "PO-001"}, headers=headers)
     assert first.status_code == 200, first.text
-    second = client.post("/api/jobs", json={"vessel_name": "MV Repeat Visitor", "po_number": "PO-002"}, headers=headers)
+    second = client.post("/api/jobs", json={"vessel_name": "MV Repeat Visitor", "title": "Test job", "po_number": "PO-002"}, headers=headers)
     assert second.status_code == 200, second.text
 
     first_no = first.json()["job_no"]
@@ -62,7 +62,7 @@ def test_set_po_fills_in_pending_po(client, admin_token):
     headers = {"Authorization": f"Bearer {admin_token}"}
     created = client.post(
         "/api/jobs",
-        json={"vessel_name": "MV Awaiting PO", "po_pending": True, "customer_name": "Some Customer"},
+        json={"vessel_name": "MV Awaiting PO", "po_pending": True, "customer_name": "Some Customer", "title": "Test job"},
         headers=headers,
     )
     assert created.status_code == 200, created.text
@@ -87,7 +87,7 @@ def test_reserve_cert_no_is_sequential_and_blocked_after_close(client, admin_tok
     not just new certificate creation.
     """
     headers = {"Authorization": f"Bearer {admin_token}"}
-    created = client.post("/api/jobs", json={"vessel_name": "MV Loose Gear Job", "po_number": "PO-LG-001"}, headers=headers)
+    created = client.post("/api/jobs", json={"vessel_name": "MV Loose Gear Job", "title": "Test job", "po_number": "PO-LG-001"}, headers=headers)
     job_no = created.json()["job_no"]
 
     first = client.post(f"/api/jobs/{job_no}/reserve-cert-no", headers=headers)

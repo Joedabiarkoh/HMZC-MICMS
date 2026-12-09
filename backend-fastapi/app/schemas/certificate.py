@@ -117,6 +117,14 @@ class CertificateVerifyResult(BaseModel):
 # then decide what to do with it" flow needs a vessel-level list first
 # (see list_vessels in api/routes/certificates.py), separate from
 # vessel_lookup above, which needs an exact name/IMO already in hand.
+class VesselMatch(BaseModel):
+    """A vessel already on file that a typed name/IMO may refer to."""
+    vessel_name: Optional[str] = None
+    imo_no: Optional[str] = None
+    # True when records for this vessel carry more than one IMO (worth a look).
+    imo_conflict: bool = False
+
+
 class VesselSummary(BaseModel):
     vessel_name: Optional[str] = None
     imo_no: Optional[str] = None

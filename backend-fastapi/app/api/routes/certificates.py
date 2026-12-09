@@ -1,19 +1,22 @@
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import or_, update
+from sqlalchemy import func, or_, update
 from sqlalchemy.orm import Session, joinedload
 
-from app.api.deps import require_permission
+from app.api.deps import get_current_user, require_permission
+from app.models.finance_document import Invoice, Quotation
+from app.models.job import Job
 from app.core.audit import record_audit
 from app.core.database import get_database
 from app.core.imo_validation import is_valid_imo_checksum
+from app.core.vessels import VesselRecord, cluster_vessels, clusters_matching, norm_imo, norm_name
 from app.core.permissions import CERT_DELETE, CERT_EDIT, CERT_VIEW, CERT_VIEW_ALL, get_user_permissions
 from app.core.photo_storage import collect_photo_filenames, delete_photo_files, externalize_photos, filter_deletable
 from app.core.rate_limit import check_rate_limit
 from app.models.certificate import Certificate
 from app.models.user import User
-from app.schemas.certificate import CertificateCreate, CertificateResponse, CertificateVerifyResult, VesselLookupResult, VesselSummary
+from app.schemas.certificate import CertificateCreate, CertificateResponse, CertificateVerifyResult, VesselLookupResult, VesselMatch, VesselSummary
 
 # Answers the "who issued which certificate at what time" request
 # directly: every save is tied to the authenticated user via
@@ -224,23 +227,26 @@ def list_vessels(
     )
     if CERT_VIEW_ALL not in get_user_permissions(current_user):
         query = query.filter(Certificate.issued_by_id == current_user.id)
-    q = (q or "").strip()
-    if q:
-        like = f"%{q}%"
-        query = query.filter(or_(Certificate.vessel_name.ilike(like), Certificate.imo_no.ilike(like)))
+    q = (q or "").strip().lower()
 
-    groups: dict = {}
-    for cert in query.all():
-        key = ((cert.vessel_name or "").strip().lower(), (cert.imo_no or "").strip())
-        groups.setdefault(key, []).append(cert)
+    # One row per vessel, not per distinct name/IMO spelling: records sharing an IMO,
+    # or the same name ignoring case/spacing/MV prefix, are one vessel (core/vessels.py).
+    # A name-only record and an IMO-only record for the same ship therefore merge, and
+    # the row shows the most recent name and IMO on file.
+    clusters = cluster_vessels(VesselRecord(c.vessel_name, c.imo_no, c.created_at, c) for c in query.all())
+    if q:
+        clusters = [
+            c for c in clusters
+            if any(q in (r.name or "").lower() or q in (r.imo or "").lower() for r in c.records)
+        ]
 
     vessels = []
-    for group in groups.values():
-        group.sort(key=lambda c: c.created_at, reverse=True)
+    for cluster in clusters:
+        group = sorted((r.item for r in cluster.records), key=lambda c: c.created_at, reverse=True)
         latest = group[0]
         vessels.append(VesselSummary(
-            vessel_name=latest.vessel_name,
-            imo_no=latest.imo_no,
+            vessel_name=cluster.vessel_name,
+            imo_no=cluster.imo_no,
             certificate_count=len(group),
             last_date_of_servicing=latest.date_of_servicing,
             last_updated=latest.updated_at or latest.created_at,
@@ -249,6 +255,30 @@ def list_vessels(
         ))
     vessels.sort(key=lambda v: (v.vessel_name or "").lower())
     return vessels
+
+
+# "Is this the same vessel?" — as someone types a vessel name or IMO (job, quotation,
+# invoice, certificate), look for a vessel already on file under that IMO or that name
+# (case/spacing/MV-prefix insensitive) across certificates, jobs, quotations and
+# invoices, so the form can offer to reuse the earlier spelling and fill any detail
+# that was left blank. Only names and IMOs are returned, so any signed-in user may ask.
+@router.get("/vessels/match", response_model=List[VesselMatch])
+def match_vessels(
+    name: Optional[str] = None,
+    imo: Optional[str] = None,
+    db: Session = Depends(get_database),
+    _user: User = Depends(get_current_user),
+):
+    if not norm_name(name) and not norm_imo(imo):
+        return []
+    records = []
+    for model in (Certificate, Job, Quotation, Invoice):
+        for vname, vimo, when in db.query(model.vessel_name, model.imo_no, func.max(model.created_at)).group_by(model.vessel_name, model.imo_no).all():
+            records.append(VesselRecord(vname, vimo, when))
+    return [
+        VesselMatch(vessel_name=c.vessel_name, imo_no=c.imo_no, imo_conflict=c.conflicting_imos)
+        for c in clusters_matching(cluster_vessels(records), name, imo)
+    ]
 
 
 # Requested directly: before starting an inspection, confirm the IMO and
@@ -282,14 +312,15 @@ def vessel_lookup(
 
     imo_checksum_valid = is_valid_imo_checksum(imo) if imo else None
 
-    certs_by_imo = db.query(Certificate).filter(Certificate.imo_no == imo).all() if imo else []
-    certs_by_name = (
-        db.query(Certificate).filter(Certificate.vessel_name.ilike(name)).all() if name else []
-    )
+    # Same vessel-matching as the Vessels list (core/vessels.py): case/spacing/MV-prefix
+    # differences in the name, and records that only carry one of name/IMO, still count.
+    all_certs = db.query(Certificate).filter(or_(Certificate.vessel_name.isnot(None), Certificate.imo_no.isnot(None))).all()
+    clusters = cluster_vessels(VesselRecord(c.vessel_name, c.imo_no, c.created_at, c) for c in all_certs)
+    matched = clusters_matching(clusters, name, imo)
+    certs_by_imo = [r.item for c in matched for r in c.records if imo and norm_imo(r.imo) == norm_imo(imo)]
+    certs_by_name = [r.item for c in matched for r in c.records if name and norm_name(r.name) == norm_name(name)]
 
-    history_by_id = {c.id: c for c in certs_by_imo}
-    for c in certs_by_name:
-        history_by_id[c.id] = c
+    history_by_id = {r.item.id: r.item for c in matched for r in c.records}
     history = sorted(history_by_id.values(), key=lambda c: c.created_at, reverse=True)
 
     conflict = False
@@ -297,11 +328,11 @@ def vessel_lookup(
     if imo and name:
         other_names = {
             c.vessel_name for c in certs_by_imo
-            if c.vessel_name and c.vessel_name.strip().lower() != name.lower()
+            if c.vessel_name and norm_name(c.vessel_name) != norm_name(name)
         }
         other_imos = {
             c.imo_no for c in certs_by_name
-            if c.imo_no and c.imo_no.strip() != imo
+            if c.imo_no and norm_imo(c.imo_no) != norm_imo(imo)
         }
         if other_names:
             conflict = True

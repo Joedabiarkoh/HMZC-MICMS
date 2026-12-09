@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import "../finance.css";
 import EmailDocumentDialog from "../components/EmailDocumentDialog";
+import VesselMatchPrompt from "../../inspections/components/VesselMatchPrompt";
 import { useAuth } from "../../../context/AuthContext";
 import ItemPicker from "../components/ItemPicker";
 import LineItemsEditor, { newLineFromItem, computeDocumentTotals } from "../components/LineItemsEditor";
@@ -284,6 +285,7 @@ export default function InvoiceForm() {
             <div className="finance-field"><label htmlFor="invoice-vessel">Vessel</label><input id="invoice-vessel" value={vesselName} onChange={(e) => setVesselName(e.target.value)} disabled={!canEdit} /></div>
             <div className="finance-field"><label htmlFor="invoice-imo">IMO No.</label><input id="invoice-imo" value={imoNo} onChange={(e) => setImoNo(e.target.value)} disabled={!canEdit} /></div>
           </div>
+          {canEdit && <VesselMatchPrompt vesselName={vesselName} imoNo={imoNo} onApply={(n, i) => { setVesselName(n); setImoNo(i); }} />}
 
           {/* Requested directly: "using the USD as the main price,
               invoice can be issued in any currency, have a section to

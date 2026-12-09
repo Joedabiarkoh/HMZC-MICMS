@@ -17,7 +17,7 @@ from app.models.certificate import Certificate
 from app.models.job import Job
 from app.models.job_attachment import JOB_DOC_CHECK_SHEET, JOB_DOC_LABELS, JOB_DOC_OTHER, JOB_DOC_SERVICE_REPORT, JobAttachment
 from app.models.user import User
-from app.schemas.job import JobAttachmentResponse, JobCreate, JobReserveResult, JobResponse, JobSetPo
+from app.schemas.job import JobAttachmentResponse, JobCreate, JobReserveResult, JobResponse, JobSetDetails, JobSetPo
 
 # Requested directly: "before you create a certificate job number
 # must be created for you and all the certificate that will be
@@ -73,6 +73,9 @@ def create_job(
     if not vessel_name:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Vessel name is required to open a job.")
 
+    title = (job_in.title or "").strip()
+    scope = (job_in.scope or "").strip() or None
+
     po_number = (job_in.po_number or "").strip() or None
     customer_name = (job_in.customer_name or "").strip() or None
     # Requested directly: "include PO required, if PO not available
@@ -83,6 +86,8 @@ def create_job(
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="PO number is required, or mark it as not available yet.")
     if job_in.po_pending and not customer_name:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Customer name is required when the PO isn't available yet.")
+    if not title:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Give the job a heading (what this visit is for) so it can be told apart from other jobs on this vessel.")
 
     ymd = datetime.now(timezone.utc).strftime("%Y%m%d")
     base = f"JOB-{_vessel_slug(vessel_name)}-{ymd}"
@@ -105,6 +110,8 @@ def create_job(
         job_no=job_no,
         vessel_name=vessel_name,
         imo_no=(job_in.imo_no or "").strip() or None,
+        title=title[:200],
+        scope=scope,
         po_number=po_number,
         po_pending=job_in.po_pending,
         customer_name=customer_name,
@@ -192,6 +199,27 @@ def set_po(
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="PO number cannot be empty.")
     job.po_number = po_number
     job.po_pending = False
+    db.commit()
+    db.refresh(job)
+    return _job_response(db, job)
+
+
+# Add or change a job's heading and scope description (older jobs have none).
+@router.post("/{job_no}/details", response_model=JobResponse)
+def set_details(
+    job_no: str,
+    body: JobSetDetails,
+    db: Session = Depends(get_database),
+    _user: User = Depends(require_permission(CERT_EDIT)),
+):
+    job = db.query(Job).filter(Job.job_no == job_no).first()
+    if not job:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job not found")
+    title = body.title.strip()
+    if not title:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="The heading cannot be empty.")
+    job.title = title[:200]
+    job.scope = (body.scope or "").strip() or None
     db.commit()
     db.refresh(job)
     return _job_response(db, job)

@@ -5,6 +5,7 @@ import { useAuth } from "../../../context/AuthContext";
 import { hasPermission, PERM } from "../../auth/types/auth.types";
 import CloseJobDialog from "../components/CloseJobDialog";
 import JobDocuments, { JobDocStatus } from "../components/JobDocuments";
+import JobHeading from "../components/JobHeading";
 import { Job, listJobs } from "../services/jobs.api";
 
 type SortMode = "oldest" | "newest" | "vessel";
@@ -59,6 +60,8 @@ export default function OpenJobs() {
       if (!q) return true;
       return (
         j.job_no.toLowerCase().includes(q) ||
+        (j.title || "").toLowerCase().includes(q) ||
+        (j.scope || "").toLowerCase().includes(q) ||
         j.vessel_name.toLowerCase().includes(q) ||
         (j.imo_no || "").toLowerCase().includes(q) ||
         (j.po_number || "").toLowerCase().includes(q) ||
@@ -131,7 +134,7 @@ export default function OpenJobs() {
         <div style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: 14, flexWrap: "wrap" }}>
           <input
             type="text"
-            placeholder="Search by vessel, job no., IMO, PO, or customer..."
+            placeholder="Search by vessel, job, heading, IMO, PO, or customer..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             style={{ padding: "8px 10px", border: "1px solid #C9D1D8", borderRadius: 6, fontSize: 13, minWidth: 320 }}
@@ -170,7 +173,10 @@ export default function OpenJobs() {
               return (
                 <Fragment key={job.job_no}>
                   <tr style={{ borderTop: "1px solid #E4E8EB" }}>
-                    <td style={{ padding: "8px 12px", fontWeight: 700 }}>{job.job_no}</td>
+                    <td style={{ padding: "8px 12px", fontWeight: 700 }}>
+                      <div>{job.job_no}</div>
+                      <JobHeading job={job} canEdit={hasPermission(user, PERM.CERT_EDIT)} onChanged={load} />
+                    </td>
                     <td style={{ padding: "8px 12px" }}>{job.vessel_name}</td>
                     <td style={{ padding: "8px 12px" }}>{job.imo_no || "—"}</td>
                     <td style={{ padding: "8px 12px" }}>

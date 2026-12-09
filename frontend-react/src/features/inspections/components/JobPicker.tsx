@@ -1,4 +1,5 @@
 import { useState } from "react";
+import VesselMatchPrompt from "./VesselMatchPrompt";
 import { createJob, Job, listJobs } from "../services/jobs.api";
 import { InspectionCertificate, EquipmentTypeKey } from "../types/inspection.types";
 import { reportTypeLabel } from "../data/groupCertificatesByVessel";
@@ -58,6 +59,8 @@ export default function JobPicker({ vesselName, imoNo, onVesselChange, onImoChan
   const [poNumber, setPoNumber] = useState("");
   const [poPending, setPoPending] = useState(false);
   const [customerName, setCustomerName] = useState("");
+  const [title, setTitle] = useState("");
+  const [scope, setScope] = useState("");
 
   async function findJobs() {
     if (!vesselName.trim()) {
@@ -87,6 +90,10 @@ export default function JobPicker({ vesselName, imoNo, onVesselChange, onImoChan
       setError("Enter a vessel name first.");
       return;
     }
+    if (!title.trim()) {
+      setError("Give the job a heading, for example \"Annual lifeboat and davit survey\".");
+      return;
+    }
     if (!poNumber.trim() && !poPending) {
       setError("Enter a PO number, or check \"PO not available yet.\"");
       return;
@@ -98,7 +105,7 @@ export default function JobPicker({ vesselName, imoNo, onVesselChange, onImoChan
     setBusyJobNo("__new__");
     setError("");
     try {
-      const job = await createJob({ vesselName: vesselName.trim(), imoNo: imoNo.trim(), poNumber: poNumber.trim(), poPending, customerName: customerName.trim() });
+      const job = await createJob({ vesselName: vesselName.trim(), imoNo: imoNo.trim(), poNumber: poNumber.trim(), poPending, customerName: customerName.trim(), title: title.trim(), scope: scope.trim() });
       onImoChange(job.imo_no || "");
       onJobSelected(job);
     } catch (err: any) {
@@ -124,6 +131,7 @@ export default function JobPicker({ vesselName, imoNo, onVesselChange, onImoChan
           <input id="jp-imo" value={imoNo} onChange={(e) => onImoChange(e.target.value)} />
         </div>
       </div>
+      <VesselMatchPrompt vesselName={vesselName} imoNo={imoNo} onApply={(n, i) => { onVesselChange(n); onImoChange(i); setJobs(null); }} />
       <button type="button" className="insp-btn insp-btn-outline" onClick={findJobs} disabled={loading}>
         {loading ? "Looking..." : "Find Open Jobs for This Vessel"}
       </button>
@@ -141,7 +149,9 @@ export default function JobPicker({ vesselName, imoNo, onVesselChange, onImoChan
                 <div key={job.job_no} style={{ border: "1px solid #DCE1E5", borderRadius: 6, padding: "8px 10px", marginBottom: 6 }}>
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                     <div>
-                      <div style={{ fontWeight: 700, fontSize: 12.5 }}>{job.job_no}</div>
+                      <div style={{ fontWeight: 700, fontSize: 12.5 }}>{job.title || <span style={{ color: "var(--insp-muted)", fontWeight: 400 }}>(no heading)</span>}</div>
+                      <div style={{ fontSize: 11, color: "var(--insp-navy)" }}>{job.job_no}</div>
+                      {job.scope && <div style={{ fontSize: 11, color: "#243040", whiteSpace: "pre-wrap" }}>{job.scope}</div>}
                       <div style={{ fontSize: 10.5, color: "var(--insp-muted)" }}>
                         {job.po_number ? `PO ${job.po_number}` : job.po_pending ? `PO pending — ${job.customer_name || "customer not recorded"}` : "No PO on file"}
                         {" — "}{job.certificate_count} certificate{job.certificate_count === 1 ? "" : "s"} so far — opened {new Date(job.created_at).toLocaleDateString()} by {job.created_by?.full_name || job.created_by?.email || "—"}
@@ -183,6 +193,14 @@ export default function JobPicker({ vesselName, imoNo, onVesselChange, onImoChan
       {canManageJobs ? (
         <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid #E4E7E9" }}>
           <div style={{ fontWeight: 700, fontSize: 12, color: "var(--insp-navy)", marginBottom: 8 }}>Start New Job</div>
+          <div className="insp-field">
+            <label htmlFor="jp-title">Job heading</label>
+            <input id="jp-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder="What this visit is for, e.g. Annual lifeboat and davit survey" />
+          </div>
+          <div className="insp-field">
+            <label htmlFor="jp-scope">Scope (optional)</label>
+            <textarea id="jp-scope" rows={2} value={scope} onChange={(e) => setScope(e.target.value)} placeholder="Equipment and work covered by this job" />
+          </div>
           <div className="insp-row2">
             <div className="insp-field">
               <label htmlFor="jp-po">PO Number</label>

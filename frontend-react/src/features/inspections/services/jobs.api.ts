@@ -11,6 +11,9 @@ export interface Job {
   job_no: string;
   vessel_name: string;
   imo_no: string | null;
+  // Heading and scope description of this visit (older jobs may have none).
+  title: string | null;
+  scope: string | null;
   po_number: string | null;
   po_pending: boolean;
   customer_name: string | null;
@@ -32,12 +35,21 @@ export interface CreateJobInput {
   poNumber: string;
   poPending: boolean;
   customerName: string;
+  title: string;
+  scope: string;
+}
+
+export async function setJobDetails(jobNo: string, title: string, scope: string): Promise<Job> {
+  const response = await api.post<Job>(`/jobs/${encodeURIComponent(jobNo)}/details`, { title, scope: scope || null });
+  return response.data;
 }
 
 export async function createJob(input: CreateJobInput): Promise<Job> {
   const response = await api.post<Job>("/jobs", {
     vessel_name: input.vesselName,
     imo_no: input.imoNo || null,
+    title: input.title,
+    scope: input.scope || null,
     po_number: input.poNumber || null,
     po_pending: input.poPending,
     customer_name: input.customerName || null,

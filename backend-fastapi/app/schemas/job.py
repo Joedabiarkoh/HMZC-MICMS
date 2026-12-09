@@ -9,6 +9,9 @@ from app.schemas.user import UserResponse
 class JobCreate(BaseModel):
     vessel_name: str
     imo_no: Optional[str] = None
+    # Heading and scope description; the heading is required when opening a job.
+    title: Optional[str] = None
+    scope: Optional[str] = None
     po_number: Optional[str] = None
     # Requested directly: "include PO required, if PO not available
     # include a section for PO not available now" — set true when the
@@ -27,11 +30,18 @@ class JobSetPo(BaseModel):
     po_number: str
 
 
+class JobSetDetails(BaseModel):
+    title: str
+    scope: Optional[str] = None
+
+
 class JobResponse(BaseModel):
     id: int
     job_no: str
     vessel_name: str
     imo_no: Optional[str] = None
+    title: Optional[str] = None
+    scope: Optional[str] = None
     po_number: Optional[str] = None
     po_pending: bool
     customer_name: Optional[str] = None

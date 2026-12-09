@@ -158,6 +158,18 @@ export async function listVessels(q?: string): Promise<VesselSummary[]> {
   return response.data;
 }
 
+export interface VesselMatch {
+  vessel_name: string | null;
+  imo_no: string | null;
+  imo_conflict: boolean;
+}
+
+/** Vessels already on file (certificates, jobs, quotations, invoices) that this name/IMO may refer to. */
+export async function matchVessels(name: string, imo: string): Promise<VesselMatch[]> {
+  const response = await api.get<VesselMatch[]>("/certificates/vessels/match", { params: { name, imo } });
+  return response.data;
+}
+
 /**
  * Requested directly: confirm IMO/Name correspond and check whether
  * this vessel's been worked on before. Validates the IMO check-digit

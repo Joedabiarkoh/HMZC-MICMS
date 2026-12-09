@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import "../inspections.css";
 import { listVessels, vesselLookup, VesselSummary, VesselHistoryEntry } from "../services/inspection.api";
 import { historyEntryTypeLabel } from "../data/groupCertificatesByVessel";
+import { Job, listJobs } from "../services/jobs.api";
 import { useAuth } from "../../../context/AuthContext";
 import { hasPermission, PERM } from "../../auth/types/auth.types";
 
@@ -30,9 +31,11 @@ export default function VesselSearch() {
   const [selected, setSelected] = useState<VesselSummary | null>(null);
   const [history, setHistory] = useState<VesselHistoryEntry[] | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [jobs, setJobs] = useState<Job[]>([]);
   const navigate = useNavigate();
   const { user } = useAuth();
   const canEdit = hasPermission(user, PERM.CERT_EDIT);
+  const canSeeJobs = hasPermission(user, PERM.JOB_VIEW);
 
   function search(q: string) {
     setLoading(true);
@@ -53,7 +56,12 @@ export default function VesselSearch() {
   async function selectVessel(v: VesselSummary) {
     setSelected(v);
     setHistory(null);
+    setJobs([]);
     setHistoryLoading(true);
+    // Every job (visit) on this vessel, so its different dates and scopes are all listed.
+    if (canSeeJobs) {
+      listJobs().then((all) => setJobs(all.filter((j) => sameVessel(j, v)).sort((a, b) => b.created_at.localeCompare(a.created_at)))).catch(() => setJobs([]));
+    }
     try {
       const result = await vesselLookup(v.imo_no || "", v.vessel_name || "");
       setHistory(result.history);
@@ -168,6 +176,26 @@ export default function VesselSearch() {
               </span>
             </div>
 
+            {canSeeJobs && jobs.length > 0 && (
+              <div style={{ marginBottom: 16 }}>
+                <h3 style={{ margin: "0 0 8px", fontSize: 13.5, color: "var(--insp-navy)" }}>Jobs on this vessel ({jobs.length})</h3>
+                {jobs.map((j) => (
+                  <div key={j.job_no} style={{ background: "#fff", border: "1px solid #DCE1E5", borderRadius: 6, padding: "8px 12px", marginBottom: 6 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+                      <strong style={{ fontSize: 13 }}>{j.title || "(no heading)"}</strong>
+                      <span style={{ fontSize: 11.5, color: "var(--insp-muted)" }}>
+                        {new Date(j.created_at).toLocaleDateString()} · {j.status === "open" ? "Open" : "Closed"}
+                      </span>
+                    </div>
+                    {j.scope && <div style={{ fontSize: 12, whiteSpace: "pre-wrap", margin: "2px 0" }}>{j.scope}</div>}
+                    <div style={{ fontSize: 11, color: "var(--insp-muted)" }}>
+                      {j.job_no} · {j.po_number ? `PO ${j.po_number}` : j.po_pending ? `PO pending — ${j.customer_name || "customer not recorded"}` : "No PO"} · {j.certificate_count} certificate{j.certificate_count === 1 ? "" : "s"}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
             {!historyLoading && history && history.length > 0 && (
               <table style={{ width: "100%", fontSize: 12, borderCollapse: "collapse" }}>
                 <thead>
@@ -208,6 +236,19 @@ export default function VesselSearch() {
       </div>
     </div>
   );
+}
+
+// Same vessel = same IMO, or the same name ignoring case, spacing, punctuation and an MV/MT prefix
+// (mirrors backend-fastapi/app/core/vessels.py).
+function normName(s: string | null | undefined): string {
+  return (s || "").trim().replace(/^(m\s*[/.]\s*[vts]\.?|mv|mt|ss)(?=[\s./-])[\s./-]*/i, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+function sameVessel(job: Job, v: VesselSummary): boolean {
+  const ji = (job.imo_no || "").replace(/\D/g, "");
+  const vi = (v.imo_no || "").replace(/\D/g, "");
+  if (ji && vi && ji === vi) return true;
+  const jn = normName(job.vessel_name);
+  return !!jn && jn === normName(v.vessel_name);
 }
 
 function StatTile({ label, value }: { label: string; value: number }) {

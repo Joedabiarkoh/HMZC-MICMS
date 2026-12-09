@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, func
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, func
 from sqlalchemy.orm import relationship
 
 from app.models.base import BaseModel
@@ -26,6 +26,12 @@ class Job(BaseModel):
     job_no = Column(String, unique=True, index=True, nullable=False)
     vessel_name = Column(String, nullable=False, index=True)
     imo_no = Column(String, nullable=True)
+
+    # Requested directly: each job gets a heading and a description of its scope, so the
+    # visits to one vessel (different dates, different scope) can be told apart. Required
+    # for new jobs (api/routes/jobs.py); older jobs have none until someone adds it.
+    title = Column(String, nullable=True)
+    scope = Column(Text, nullable=True)
 
     # Requested directly: "include PO required, if PO not available
     # include a section for PO not available now" then "if PO not
