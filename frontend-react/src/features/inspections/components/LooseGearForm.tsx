@@ -13,7 +13,7 @@ import {
   generateCertNo,
   normalizedSerialNos,
 } from "../data/inspectionHelpers";
-import { LEEA_EXAM_TYPE_LABELS, LEEA_REASON_CODES, isBlankRegisterRow, rowNeedsDefectEntry } from "../data/leeaReports";
+import { LEEA_EXAM_TYPE_LABELS, LEEA_REASON_CODES, inspectorAuthenticates, isBlankRegisterRow, rowNeedsDefectEntry } from "../data/leeaReports";
 import { RegisterEditTable } from "./RegisterTable";
 import {
   InspectionCertificate,
@@ -286,6 +286,27 @@ function YesNoField({ id, label, value, onChange }: { id: string; label: string;
   );
 }
 
+/** Role and signature of the authenticating person; the name field sits just above it. */
+function AuthenticatorFields({ idPrefix, data, engineerName, onChange }: {
+  idPrefix: string;
+  data: { authenticatedByName?: string; authenticatedByRole?: string; authenticatedBySig?: string };
+  engineerName: string;
+  onChange: (patch: { authenticatedByRole?: string; authenticatedBySig?: string }) => void;
+}) {
+  return (
+    <>
+      <div className="insp-field"><label htmlFor={`${idPrefix}-authenticator-role`}>Authenticating person's role</label><input id={`${idPrefix}-authenticator-role`} value={data.authenticatedByRole || ""} onChange={(e) => onChange({ authenticatedByRole: e.target.value })} placeholder="e.g. Technical Manager" /></div>
+      {inspectorAuthenticates(data, engineerName) ? (
+        <p className="insp-help-note">The inspector's signature is used for both when no other authenticating person is named.</p>
+      ) : (
+        <div className="insp-row2">
+          <SignatureCanvas label="Authenticating Person Signature" value={data.authenticatedBySig || ""} onChange={(v) => onChange({ authenticatedBySig: v })} />
+        </div>
+      )}
+    </>
+  );
+}
+
 function VesselLookupAndSignatures({ current, updateField, openCertificate }: Pick<Props, "current" | "updateField" | "openCertificate">) {
   function addPhotos(newPhotos: PhotoEvidence[]) {
     updateField("photos", { ...current.photos, [PHOTO_KEY]: [...(current.photos[PHOTO_KEY] || []), ...newPhotos] });
@@ -335,8 +356,8 @@ function VesselLookupAndSignatures({ current, updateField, openCertificate }: Pi
           maxPhotos={1}
         />
       )}
-      {/* "Examiner" for the redesigned Standard Report (matches its own
-          "Examiner Details" section and the reference template's own
+      {/* "Inspector" for the Standard Report (matches the printed sign-off;
+          it was "Examiner", following the earlier reference template's
           wording), "Inspector" for Multiple Items/the legacy Visual
           Certificate, "Approved By"/"Operator/Technician" for the 6 NDT
           methods, "RO/Class Witness"/"Test Witness" for Load Test — same
@@ -358,9 +379,9 @@ function VesselLookupAndSignatures({ current, updateField, openCertificate }: Pi
           if (subType === "standard_report" || subType === "unsafe_report") {
             return (
               <>
-                <div className="insp-field"><label htmlFor="lg-technician-name">Examiner Name</label><input id="lg-technician-name" value={current.engineerName} onChange={(e) => updateField("engineerName", e.target.value)} /></div>
+                <div className="insp-field"><label htmlFor="lg-technician-name">Inspector Name</label><input id="lg-technician-name" value={current.engineerName} onChange={(e) => updateField("engineerName", e.target.value)} /></div>
                 <div className="insp-row2">
-                  <SignatureCanvas label="Examiner Signature" value={current.engineerSig} onChange={(v) => updateField("engineerSig", v)} allowSavedDefault />
+                  <SignatureCanvas label="Inspector Signature" value={current.engineerSig} onChange={(v) => updateField("engineerSig", v)} allowSavedDefault />
                 </div>
               </>
             );
@@ -675,9 +696,10 @@ function StandardReportForm({
         )}
         <div className="insp-field"><label htmlFor="sr-next-exam">Latest date by which next thorough examination must be carried out</label><input id="sr-next-exam" type="date" value={data.nextExamDate} onChange={(e) => onChange({ nextExamDate: e.target.value })} /></div>
         <div className="insp-row2">
-          <div className="insp-field"><label htmlFor="sr-qualifications">Qualifications of person making this report (printed under the examiner's name)</label><input id="sr-qualifications" value={data.reportedByQualifications || ""} onChange={(e) => onChange({ reportedByQualifications: e.target.value })} placeholder="e.g. LEEA Certified Thorough Examiner" /></div>
-          <div className="insp-field"><label htmlFor="sr-authenticator">Person signing or authenticating on behalf of the author</label><input id="sr-authenticator" value={data.authenticatedByName || ""} onChange={(e) => onChange({ authenticatedByName: e.target.value })} placeholder="Leave blank if the same as the examiner" /></div>
+          <div className="insp-field"><label htmlFor="sr-qualifications">Inspector's qualification</label><input id="sr-qualifications" value={data.reportedByQualifications || ""} onChange={(e) => onChange({ reportedByQualifications: e.target.value })} placeholder="e.g. LEEA Certified Thorough Examiner" /></div>
+          <div className="insp-field"><label htmlFor="sr-authenticator">Authenticating person (signing on behalf of the author)</label><input id="sr-authenticator" value={data.authenticatedByName || ""} onChange={(e) => onChange({ authenticatedByName: e.target.value })} placeholder="Leave blank if the same as the inspector" /></div>
         </div>
+        <AuthenticatorFields idPrefix="sr" data={data} engineerName={current.engineerName} onChange={onChange} />
         <div className="insp-field">
           <label htmlFor="sr-reporter-employer">Name and address of employer of persons making and authenticating this report</label>
           <textarea id="sr-reporter-employer" rows={2} value={data.reporterEmployer || ""} onChange={(e) => onChange({ reporterEmployer: e.target.value })} />
@@ -870,8 +892,9 @@ function MultipleItemsForm({
         </fieldset>
       )}
 
-      <div className="insp-field"><label htmlFor="mi-qualifications">Qualifications of the person making this report (printed under the examiner's name)</label><input id="mi-qualifications" value={data.reportedByQualifications || ""} onChange={(e) => onChange({ reportedByQualifications: e.target.value })} /></div>
-      <div className="insp-field"><label htmlFor="mi-authenticator">Person signing or authenticating this report on behalf of the author</label><input id="mi-authenticator" value={data.authenticatedByName || ""} onChange={(e) => onChange({ authenticatedByName: e.target.value })} placeholder="Leave blank if the same as the examiner" /></div>
+      <div className="insp-field"><label htmlFor="mi-qualifications">Inspector's qualification</label><input id="mi-qualifications" value={data.reportedByQualifications || ""} onChange={(e) => onChange({ reportedByQualifications: e.target.value })} /></div>
+      <div className="insp-field"><label htmlFor="mi-authenticator">Authenticating person (signing on behalf of the author)</label><input id="mi-authenticator" value={data.authenticatedByName || ""} onChange={(e) => onChange({ authenticatedByName: e.target.value })} placeholder="Leave blank if the same as the inspector" /></div>
+      <AuthenticatorFields idPrefix="mi" data={data} engineerName={current.engineerName} onChange={onChange} />
 
       <VesselLookupAndSignatures current={current} updateField={updateField} openCertificate={openCertificate} />
     </>

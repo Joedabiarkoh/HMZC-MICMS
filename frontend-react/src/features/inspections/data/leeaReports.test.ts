@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildLeeaReportView,
+  leeaSigners,
   defectRowsFromRegister,
   defectSheetAttached,
   examinationTypeFromReason,
@@ -39,6 +40,26 @@ describe("LEEA examination tick boxes", () => {
   });
 });
 
+describe("leeaSigners", () => {
+  const cert = { engineerName: "A. Examiner", engineerSig: "data:insp" };
+
+  it("the inspector fills both rows when nobody else is named", () => {
+    for (const authenticatedByName of [undefined, "", "a. examiner "]) {
+      const s = leeaSigners({ authenticatedByName, authenticatedBySig: "data:old" }, cert);
+      expect(s.authenticator).toEqual({ name: "A. Examiner", role: "", signature: "data:insp" });
+    }
+  });
+
+  it("another person never gets the inspector's signature", () => {
+    const d = { reportedByQualifications: "LEEA", authenticatedByName: "B. Manager", authenticatedByRole: "Technical Manager" };
+    expect(leeaSigners(d, cert)).toEqual({
+      inspector: { name: "A. Examiner", qualification: "LEEA", signature: "data:insp" },
+      authenticator: { name: "B. Manager", role: "Technical Manager", signature: "" },
+    });
+    expect(leeaSigners({ ...d, authenticatedBySig: "data:auth" }, cert).authenticator.signature).toBe("data:auth");
+  });
+});
+
 describe("LEEA-030.1a4 report view", () => {
   const ctx = { vesselName: "MV TEST", engineerName: "A. Examiner" };
 
@@ -50,8 +71,6 @@ describe("LEEA-030.1a4 report view", () => {
     expect(v.tests).toBe("NONE");
     expect(v.identification).toEqual(["Shackle", "Identification No: SH-1", "Serial No(s): A1, A2", "Manufacturer: Crosby", "MBL: 7t   Factor of Safety: 6:1"]);
     expect(v.premises).toEqual(["Vessel: MV TEST"]);
-    expect(v.reporterNameQualifications).toEqual(["A. Examiner"]);
-    expect(v.authenticatorName).toBe("A. Examiner");
   });
 
   it("keeps a defect, its due date and an older 'under observation' note", () => {

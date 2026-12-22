@@ -502,6 +502,8 @@ export interface LooseGearStandardReportData {
   repairParticulars?: string; // "Particulars of any repair, renewal or alteration required"
   reportedByQualifications?: string; // "Name & Qualifications of person making this report"
   authenticatedByName?: string; // "Name of person signing or authenticating this report on behalf of the author"
+  authenticatedByRole?: string;
+  authenticatedBySig?: string; // their own signature; unused when the inspector authenticates (see leeaSigners)
   reporterEmployer?: string; // "Name and address of employer of persons making and authenticating this report"
 }
 
@@ -561,6 +563,8 @@ export interface LooseGearMultipleItemsData {
   premisesAddress?: string; // "Address of the premises at which the examination was made"
   reportedByQualifications?: string; // "Name & qualifications of the person making this report"
   authenticatedByName?: string; // "Name of the person signing or authenticating this report"
+  authenticatedByRole?: string;
+  authenticatedBySig?: string; // same rule as LooseGearStandardReportData
 }
 
 // Template — "Defect Report", from a real reference form (LEEA-030.1d

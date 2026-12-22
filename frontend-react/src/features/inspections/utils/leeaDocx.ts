@@ -36,12 +36,19 @@ import {
   buildLeeaReportView,
   defectSheetAttached,
   isBlankRegisterRow,
+  leeaSigners,
   reasonCode,
   rowReason,
 } from "../data/leeaReports";
-import type { LeeaDocMeta } from "../data/leeaReports";
+import type { LeeaDocMeta, LeeaSigners } from "../data/leeaReports";
 
 type Block = Paragraph | Table;
+
+/** Signature images as Word paragraphs (built by certificateDocxExport.ts, which loads the images). */
+export interface LeeaSignatureBlocks {
+  inspector: Paragraph[];
+  authenticator: Paragraph[];
+}
 
 const SIDE = { style: BorderStyle.SINGLE, size: 4, color: "222222" };
 const BOX = { top: SIDE, bottom: SIDE, left: SIDE, right: SIDE };
@@ -82,6 +89,7 @@ interface CellOpts {
   vmid?: boolean;
   shade?: string;
   bold?: boolean;
+  open?: "left" | "right"; // side drawn without a border, so two cells read as one box
 }
 
 function cell(content: Paragraph[] | string, o: CellOpts): TableCell {
@@ -92,7 +100,7 @@ function cell(content: Paragraph[] | string, o: CellOpts): TableCell {
     rowSpan: o.rowSpan,
     verticalAlign: o.vmid ? VerticalAlign.CENTER : VerticalAlign.TOP,
     shading: o.shade ? { fill: o.shade, type: ShadingType.CLEAR, color: "auto" } : undefined,
-    borders: BOX,
+    borders: o.open ? { ...BOX, [o.open]: { style: BorderStyle.NONE, size: 0, color: "auto" } } : BOX,
     margins: { top: 40, bottom: 40, left: 90, right: 90 },
     children,
   });
@@ -146,12 +154,21 @@ function issuedBy(cert: InspectionCertificate): Paragraph[] {
   return [para(`Issued by ${cert.issuedBy}${when}`, { size: 15, color: "555555", before: 60 })];
 }
 
+/** The one sign-off box: inspector on the left, authenticating person on the right. */
+function signOff({ inspector, authenticator }: LeeaSigners, signatures: LeeaSignatureBlocks): Table {
+  const line = (label: string, value = "") => new Paragraph({ children: [run(`${label} `), run(value, { bold: true })] });
+  return table([row([
+    cell([line("Inspector:", inspector.name), line("Qualification:", inspector.qualification), line("Signature:"), ...signatures.inspector], { w: 50, open: "right" }),
+    cell([line("Authenticating person:", authenticator.name), line("Role:", authenticator.role), line("Signature:"), ...signatures.authenticator], { w: 50, open: "left" }),
+  ], 1000)]);
+}
+
 const PORTRAIT_WIDTH = 10100;
 const LANDSCAPE_WIDTH = 15000;
 
 // ---- LEEA-030.1a4 / 1b4 ----------------------------------------------------
 
-export function buildLeeaReportBlocks(cert: InspectionCertificate, d: LooseGearStandardReportData, unsafe: boolean, signature: Paragraph[]): Block[] {
+export function buildLeeaReportBlocks(cert: InspectionCertificate, d: LooseGearStandardReportData, unsafe: boolean, signatures: LeeaSignatureBlocks): Block[] {
   const v = buildLeeaReportView(d, { vesselName: cert.vesselName, engineerName: cert.engineerName });
   const meta = unsafe ? LEEA_DOCS.unsafe : LEEA_DOCS.report;
   const blocks: Block[] = [...docHead(meta)];
@@ -217,13 +234,12 @@ export function buildLeeaReportBlocks(cert: InspectionCertificate, d: LooseGearS
     cell("IS THIS EQUIPMENT SAFE TO OPERATE?", { w: 79.7, bold: true, vmid: true }),
     ...yn(v.safeToOperate, [6.5, 4.8, 4.6, 4.4]),
   ], 520)]));
+  blocks.push(signOff(leeaSigners(d, cert), signatures));
   blocks.push(table([
     row([
-      cell([...lines(v.reporterNameQualifications)], { w: 31.5 }),
-      cell([para(v.authenticatorName), ...signature], { w: 35.4 }),
-      cell([para(dateText(v.nextExamDate))], { w: 33.1 }),
-    ], 1000),
-    row([cell([...lines(v.reporterEmployer)], { w: 100, span: 3 })], 720),
+      cell([...lines(v.reporterEmployer)], { w: 66.9 }),
+      cell([new Paragraph({ children: [run("Next Inspection Date: ", { bold: true }), run(dateText(v.nextExamDate))] })], { w: 33.1 }),
+    ], 720),
   ]));
   blocks.push(...issuedBy(cert), docFoot(meta, PORTRAIT_WIDTH));
   return blocks;
@@ -231,7 +247,7 @@ export function buildLeeaReportBlocks(cert: InspectionCertificate, d: LooseGearS
 
 // ---- LEEA-030.1c4 (multiple items), landscape ---------------------------------
 
-export function buildLeeaMultipleBlocks(cert: InspectionCertificate, d: LooseGearMultipleItemsData, signature: Paragraph[]): Block[] {
+export function buildLeeaMultipleBlocks(cert: InspectionCertificate, d: LooseGearMultipleItemsData, signatures: LeeaSignatureBlocks): Block[] {
   const meta = LEEA_DOCS.multiple;
   const rows = d.rows.filter((r) => !isBlankRegisterRow(r));
   const attached = defectSheetAttached(d.rows);
@@ -267,10 +283,7 @@ export function buildLeeaMultipleBlocks(cert: InspectionCertificate, d: LooseGea
     ...LEEA_REASON_CODES.map((r) => cell([new Paragraph({ children: [run(`${r.label}: `), run(r.code, { bold: true })] })], { w: 16.6 })),
   ], 380)]));
   blocks.push(gap());
-  blocks.push(table([row([
-    cell([...lines([cert.engineerName, d.reportedByQualifications || ""].filter(Boolean))], { w: 47 }),
-    cell([para(d.authenticatedByName || cert.engineerName), ...signature], { w: 53 }),
-  ], 1000)]));
+  blocks.push(signOff(leeaSigners(d, cert), signatures));
   blocks.push(gap());
   blocks.push(table([row([
     cell("Defect / Observation sheet attached?", { w: 56 }),

@@ -724,8 +724,7 @@ export default function InspectionWorkspace() {
       // fallback ("Operator/Technician" for the 6 NDT methods matches
       // the form; "Test Witness" for Load Test, not "Inspector").
       const lgSignerLabel =
-        lg?.subType === "standard_report" || lg?.subType === "unsafe_report" ? "Examiner"
-        : lg?.subType === "load_test" ? "Test Witness"
+        lg?.subType === "load_test" ? "Test Witness"
         : lg?.subType && (["mpi", "pt", "rt", "ut", "vt", "et"] as LooseGearData["subType"][]).includes(lg.subType) ? "Operator/Technician"
         : "Inspector";
       if (!current.engineerName.trim()) {
@@ -1001,6 +1000,7 @@ export default function InspectionWorkspace() {
             result: safe === "yes" ? "pass" : safe === "no" ? "fail" : "",
             reportedByQualifications: register?.reportedByQualifications || "",
             authenticatedByName: register?.authenticatedByName || "",
+            authenticatedByRole: register?.authenticatedByRole || "",
           },
         },
       };

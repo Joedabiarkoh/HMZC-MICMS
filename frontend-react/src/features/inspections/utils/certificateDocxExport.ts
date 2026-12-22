@@ -77,6 +77,8 @@ import {
 import { parseNumber } from "../data/parseNumber";
 import { GANGWAY_INSPECTION_STATEMENT, GANGWAY_RESULT_LABELS } from "../data/gangwayLoadTest";
 import { buildLeeaDefectBlocks, buildLeeaMultipleBlocks, buildLeeaReportBlocks } from "./leeaDocx";
+import type { LeeaSignatureBlocks } from "./leeaDocx";
+import { leeaSigners } from "../data/leeaReports";
 import { HMZC_LOGO_DATA_URI } from "../assets/logo";
 import { HMZC_STAMP_DATA_URI } from "../assets/stamp";
 
@@ -441,18 +443,19 @@ async function examinerDetailsTable(cert: InspectionCertificate): Promise<Table>
   });
 }
 
-// The examiner's signature with the HMZC stamp under it, for the LEEA forms'
-// "Signature:" cell (utils/leeaDocx.ts).
-async function leeaSignatureParagraphs(cert: InspectionCertificate): Promise<Paragraph[]> {
-  const [sigRun, stampRun] = await Promise.all([
+// The two "Signature:" cells of the LEEA forms (utils/leeaDocx.ts): the
+// inspector's, and the authenticating person's with the HMZC stamp under it.
+async function leeaSignatureParagraphs(cert: InspectionCertificate, data: Parameters<typeof leeaSigners>[0]): Promise<LeeaSignatureBlocks> {
+  const authenticatorSig = leeaSigners(data, cert).authenticator.signature;
+  const [sigRun, stampRun, authRun] = await Promise.all([
     cert.engineerSig ? imageRunAtHeight(cert.engineerSig, 40) : Promise.resolve(null),
     imageRunAtHeight(HMZC_STAMP_DATA_URI, 40),
+    authenticatorSig ? imageRunAtHeight(authenticatorSig, 40) : Promise.resolve(null),
   ]);
   const out: Paragraph[] = [];
   if (sigRun) out.push(new Paragraph({ children: [sigRun] }));
   else if (cert.engineerName) out.push(new Paragraph({ children: [new TextRun({ text: cert.engineerName, italics: true, color: NAVY, size: 22 })] }));
-  if (stampRun) out.push(new Paragraph({ children: [stampRun] }));
-  return out;
+  return { inspector: out, authenticator: [authRun, stampRun].flatMap((image) => (image ? [new Paragraph({ children: [image] })] : [])) };
 }
 
 function issuedByLine(cert: InspectionCertificate): Paragraph[] {
@@ -1147,11 +1150,11 @@ async function buildLooseGearSection(cert: InspectionCertificate, looseGear: Loo
   // The four LEEA forms (LEEA-030.1a4 / 1b4 / 1c4 / 1d) - same layout as the
   // print/preview (components/LeeaReportPages.tsx), see utils/leeaDocx.ts.
   if ((looseGear.subType === "standard_report" || looseGear.subType === "unsafe_report") && looseGear.standardReport) {
-    return buildLeeaReportBlocks(cert, looseGear.standardReport, looseGear.subType === "unsafe_report", await leeaSignatureParagraphs(cert));
+    return buildLeeaReportBlocks(cert, looseGear.standardReport, looseGear.subType === "unsafe_report", await leeaSignatureParagraphs(cert, looseGear.standardReport));
   }
 
   if (looseGear.subType === "multiple_items" && looseGear.multipleItems) {
-    return buildLeeaMultipleBlocks(cert, looseGear.multipleItems, await leeaSignatureParagraphs(cert));
+    return buildLeeaMultipleBlocks(cert, looseGear.multipleItems, await leeaSignatureParagraphs(cert, looseGear.multipleItems));
   }
 
   if (looseGear.subType === "defect_report" && looseGear.defectReport) {

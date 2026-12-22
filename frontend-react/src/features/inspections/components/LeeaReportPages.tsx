@@ -25,10 +25,11 @@ import {
   buildLeeaReportView,
   defectSheetAttached,
   isBlankRegisterRow,
+  leeaSigners,
   reasonCode,
   rowReason,
 } from "../data/leeaReports";
-import type { LeeaDocMeta } from "../data/leeaReports";
+import type { LeeaDocMeta, LeeaSigners } from "../data/leeaReports";
 
 /** "12 Mar 2026", or empty (not an em dash) so an unfilled box stays blank like the paper form. */
 function dateText(iso?: string | null): string {
@@ -97,18 +98,37 @@ function Text({ value }: { value: string }) {
   return <div className="leea-text">{value}</div>;
 }
 
-function SignatureWithStamp({ cert }: { cert: InspectionCertificate }) {
+/**
+ * The one sign-off box: inspector on the left, authenticating person on the
+ * right, each with their details and signature listed under the name. The HMZC
+ * stamp goes over the authenticating person's signature.
+ */
+function SignOff({ signers }: { signers: LeeaSigners }) {
+  const { inspector, authenticator } = signers;
   return (
-    <span className="leea-sig">
-      {cert.engineerSig ? (
-        <img src={cert.engineerSig} alt="Signature" style={{ height: 38 }} />
-      ) : cert.engineerName ? (
-        <span style={{ fontFamily: "cursive", fontSize: 18 }}>{cert.engineerName}</span>
-      ) : null}
-      {/* The HMZC stamp over the signature, same overlay the other
-          certificates use (see SignBox in CertificatePreview.tsx). */}
-      <span role="img" aria-label="HMZC Official Stamp" className="leea-stamp" />
-    </span>
+    <div className="leea-signers">
+      <dl>
+        <dt>Inspector:</dt><dd>{inspector.name}</dd>
+        <dt>Qualification:</dt><dd>{inspector.qualification}</dd>
+        <dt>Signature:</dt>
+        <dd className="leea-sig">
+          {inspector.signature ? (
+            <img src={inspector.signature} alt="Inspector signature" />
+          ) : inspector.name ? (
+            <span style={{ fontFamily: "cursive", fontSize: 18, fontWeight: 400 }}>{inspector.name}</span>
+          ) : null}
+        </dd>
+      </dl>
+      <dl>
+        <dt>Authenticating person:</dt><dd>{authenticator.name}</dd>
+        <dt>Role:</dt><dd>{authenticator.role}</dd>
+        <dt>Signature:</dt>
+        <dd className="leea-sig">
+          {authenticator.signature && <img src={authenticator.signature} alt="Authenticating person signature" />}
+          <span role="img" aria-label="HMZC Official Stamp" className="leea-stamp" />
+        </dd>
+      </dl>
+    </div>
   );
 }
 
@@ -284,23 +304,17 @@ export function LeeaReportPage({ cert, data, unsafe }: { cert: InspectionCertifi
         </tbody>
       </table>
       <table className="leea-grid leea-stack leea-keep">
-        <colgroup><col style={{ width: "31.5%" }} /><col style={{ width: "35.4%" }} /><col style={{ width: "33.1%" }} /></colgroup>
+        <colgroup><col style={{ width: "66.9%" }} /><col style={{ width: "33.1%" }} /></colgroup>
         <tbody>
-          <tr className="leea-h66">
-            <td>
-              <Lines lines={v.reporterNameQualifications} />
-            </td>
-            <td>
-              <div>{v.authenticatorName}</div>
-              <div className="leea-signline"><SignatureWithStamp cert={cert} /></div>
-            </td>
-            <td>
-              {dateText(v.nextExamDate)}
-            </td>
+          <tr>
+            <td colSpan={2}><SignOff signers={leeaSigners(data, cert)} /></td>
           </tr>
-          <tr className="leea-h50">
-            <td colSpan={3}>
+          <tr className="leea-h30">
+            <td>
               <Text value={v.reporterEmployer} />
+            </td>
+            <td>
+              <strong>Next Inspection Date:</strong> {dateText(v.nextExamDate)}
             </td>
           </tr>
         </tbody>
@@ -412,17 +426,8 @@ export function LeeaMultiplePage({ cert, data }: { cert: InspectionCertificate; 
       </table>
 
       <table className="leea-grid leea-gap leea-keep">
-        <colgroup><col style={{ width: "47%" }} /><col style={{ width: "53%" }} /></colgroup>
         <tbody>
-          <tr className="leea-h66">
-            <td>
-              <Lines lines={[cert.engineerName, data.reportedByQualifications || ""].filter(Boolean)} />
-            </td>
-            <td>
-              <div>{data.authenticatedByName || cert.engineerName}</div>
-              <div className="leea-signline"><SignatureWithStamp cert={cert} /></div>
-            </td>
-          </tr>
+          <tr><td><SignOff signers={leeaSigners(data, cert)} /></td></tr>
         </tbody>
       </table>
 

@@ -99,14 +99,43 @@ export interface LeeaReportView {
   tests: string;
   observations: string;
   safeToOperate: LooseGearYesNo;
-  reporterNameQualifications: string[];
-  authenticatorName: string;
   nextExamDate: string;
   reporterEmployer: string;
 }
 
 function clean(s: string | undefined | null): string {
   return (s || "").trim();
+}
+
+export interface LeeaSigners {
+  inspector: { name: string; qualification: string; signature: string };
+  authenticator: { name: string; role: string; signature: string };
+}
+
+/** True when nobody else is named, i.e. the inspector authenticates their own report. */
+export function inspectorAuthenticates(d: { authenticatedByName?: string }, engineerName: string): boolean {
+  const name = clean(d.authenticatedByName).toLowerCase();
+  return !name || name === clean(engineerName).toLowerCase();
+}
+
+/**
+ * The two sign-off rows on the reports. The inspector's signature is only
+ * ever repeated beside the inspector's own name: a different authenticating
+ * person gets their own signature, or an empty box to sign by hand.
+ */
+export function leeaSigners(
+  d: Pick<LooseGearStandardReportData, "reportedByQualifications" | "authenticatedByName" | "authenticatedByRole" | "authenticatedBySig">,
+  cert: { engineerName: string; engineerSig: string }
+): LeeaSigners {
+  const same = inspectorAuthenticates(d, cert.engineerName);
+  return {
+    inspector: { name: clean(cert.engineerName), qualification: clean(d.reportedByQualifications), signature: cert.engineerSig },
+    authenticator: {
+      name: same ? clean(cert.engineerName) : clean(d.authenticatedByName),
+      role: clean(d.authenticatedByRole),
+      signature: same ? cert.engineerSig : d.authenticatedBySig || "",
+    },
+  };
 }
 
 export function normalizedSerialList(d: LooseGearStandardReportData): string[] {
@@ -160,8 +189,6 @@ export function buildLeeaReportView(
     tests: clean(d.testsCarriedOut) || NONE,
     observations: clean(d.additionalComments),
     safeToOperate: d.safeForUse,
-    reporterNameQualifications: [ctx.engineerName, clean(d.reportedByQualifications)].filter(Boolean),
-    authenticatorName: clean(d.authenticatedByName) || ctx.engineerName,
     nextExamDate: d.nextExamDate,
     reporterEmployer: clean(d.reporterEmployer),
   };

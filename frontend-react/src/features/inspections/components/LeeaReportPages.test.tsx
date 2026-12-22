@@ -24,6 +24,7 @@ describe("LEEA-030.1a4 / 1b4 print", () => {
     d.examinationType = "12monthly";
     d.safeForUse = "yes";
     d.description = "Chain sling";
+    d.nextExamDate = "2027-06-20";
     const root = renderCert(cert);
     const text = root.textContent || "";
     expect(text).toContain("REPORT OF THOROUGH EXAMINATION");
@@ -33,6 +34,7 @@ describe("LEEA-030.1a4 / 1b4 print", () => {
     expect(text).toContain("IS THIS EQUIPMENT SAFE TO OPERATE?");
     expect(text).toContain("Version 1 May 2023");
     expect(text).toContain("Chain sling");
+    expect(text.match(/Next Inspection Date: 20 Jun 2027/g)).toHaveLength(1);
     // the red "guidance only" notes are not part of the printed form
     expect(text).not.toContain("Remove before printing");
     expect(root.querySelector(".leea-watermark")).toBeNull();
@@ -101,5 +103,20 @@ describe("LEEA-030.1c4 / 1d print", () => {
     const portrait = render(<CertificatePreview cert={loose("standard_report")} config={INSPECTION_TYPES.loosegear} />);
     expect(document.head.querySelector("style[data-hmzc-landscape]")).toBeNull();
     portrait.unmount();
+  });
+});
+
+describe("sign-off on the printed loose gear reports", () => {
+  it.each(["standard_report", "unsafe_report", "multiple_items"] as const)("%s prints both signers with their own signatures", (subType) => {
+    const cert = loose(subType);
+    cert.engineerSig = "data:image/png;base64,INSP";
+    const d = (cert.looseGear!.standardReport || cert.looseGear!.multipleItems)!;
+    Object.assign(d, { reportedByQualifications: "LEEA Examiner", authenticatedByName: "B. Manager", authenticatedByRole: "Technical Manager", authenticatedBySig: "data:image/png;base64,AUTH" });
+    const people = Array.from(renderCert(cert).querySelectorAll(".leea-signers dl"));
+    expect(people.map((p) => Array.from(p.children).map((c) => c.textContent))).toEqual([
+      ["Inspector:", "A. Examiner", "Qualification:", "LEEA Examiner", "Signature:", ""],
+      ["Authenticating person:", "B. Manager", "Role:", "Technical Manager", "Signature:", ""],
+    ]);
+    expect(people.map((p) => p.querySelector("img")?.getAttribute("src"))).toEqual([cert.engineerSig, "data:image/png;base64,AUTH"]);
   });
 });
