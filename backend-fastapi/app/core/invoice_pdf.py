@@ -285,7 +285,9 @@ def letterhead_flowables(company: Optional[NotificationSettings], qr_payload: st
     logo_cell = _scaled_image(LOGO_PATH, 40, 17) if LOGO_PATH.is_file() else Paragraph("HMZC", _STYLE_TITLE)
     qr_cell = _qr_image(qr_payload)
 
-    right_group = Table([[letterhead_text, qr_cell]], colWidths=[97 * mm, 25 * mm])
+    # Wide enough for the registered name and NIF to stay on one line in
+    # DejaVu Sans, which is wider than the Helvetica fallback.
+    right_group = Table([[letterhead_text, qr_cell]], colWidths=[100 * mm, 25 * mm])
     right_group.setStyle(TableStyle([
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
         ("LEFTPADDING", (0, 0), (-1, -1), 0),
@@ -293,7 +295,7 @@ def letterhead_flowables(company: Optional[NotificationSettings], qr_payload: st
         ("RIGHTPADDING", (1, 0), (1, 0), 0),
     ]))
 
-    header = Table([[logo_cell, right_group]], colWidths=[45 * mm, 122 * mm])
+    header = Table([[logo_cell, right_group]], colWidths=[42 * mm, 125 * mm])
     header.setStyle(TableStyle([
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
         ("LEFTPADDING", (0, 0), (0, 0), 0),

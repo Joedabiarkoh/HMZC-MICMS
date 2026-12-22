@@ -45,13 +45,18 @@ jobs:
       # startup, see core/config.py) — there is no public key to abuse.
       # Revisit if ALGORITHM is ever switched to an RS*/ES* algorithm,
       # or when python-jose ships a fix (or this moves to PyJWT/authlib).
+      # CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9 (pillow through 13.0.0, the
+      # latest, no fixed release exists): a crash in ImageMath's integer
+      # divide/modulo on a crafted image. Not reachable here — neither this
+      # app nor reportlab/qrcode uses ImageMath. Remove this ignore and
+      # bump pillow once a fixed release ships.
       # Ignored by ID (not the whole scan) so a genuinely new
       # vulnerability in any other dependency still fails the build.
       - name: Dependency vulnerability scan (pip-audit)
         working-directory: backend-fastapi
         run: |
           pip install pip-audit==2.10.1
-          pip-audit -r constraints.txt --ignore-vuln PYSEC-2026-1325 --ignore-vuln PYSEC-2026-4298 --ignore-vuln GHSA-3qf3-8w2g-rqmx
+          pip-audit -r constraints.txt --ignore-vuln PYSEC-2026-1325 --ignore-vuln PYSEC-2026-4298 --ignore-vuln GHSA-3qf3-8w2g-rqmx --ignore-vuln CVE-2026-137940
 
   frontend:
     runs-on: ubuntu-latest
@@ -75,13 +80,7 @@ jobs:
       - name: Dependency vulnerability scan — fails on critical
         working-directory: frontend-react
         run: npm audit --audit-level=critical
-      # vite/esbuild (dev-server-only issue, never reachable in a
-      # deployed build) and react-router-dom (open-redirect/deserialize
-      # CVEs needing an attacker-controlled navigation target, which no
-      # code in this app ever builds from raw input) were reviewed
-      # directly and are moderate/high findings with no reachable
-      # exploit path here — both need a major-version bump to clear
-      # (`npm audit fix --force`), deliberately not taken automatically.
+      # Moderate/high findings are reported but don't fail the build.
       # Kept visible in CI output rather than silenced, so this doesn't
       # quietly rot into "nobody's looked at this in a year" — just not
       # a hard gate on an already-triaged, accepted risk.
