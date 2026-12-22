@@ -14,9 +14,9 @@ from app.core.invoice_pdf import (
     LINE,
     MUTED,
     NAVY,
-    _FONT_BOLD,
     _FONT_NAME,
     _STYLE_BADGE,
+    _STYLE_ITEMS_HEAD,
     _STYLE_NORMAL,
     _STYLE_SECTION,
     _STYLE_SMALL,
@@ -173,7 +173,7 @@ def build_po_pdf(po: PurchaseOrder, company: Optional[NotificationSettings]) -> 
     story.append(Spacer(1, 8))
 
     # ---- items ----
-    header = [Paragraph(f"<b>{h}</b>", _STYLE_NORMAL) for h in ("Item No", "Description", "Qty Ord", "UN", "Unit Price", "Ext Price")]
+    header = [Paragraph(h, _STYLE_ITEMS_HEAD) for h in ("Item No", "Description", "Qty Ord", "UN", "Unit Price", "Ext Price")]
     rows = [header]
     for i, li in enumerate(po.line_items or [], start=1):
         code = str(li.get("code") or "").strip()
@@ -192,17 +192,13 @@ def build_po_pdf(po: PurchaseOrder, company: Optional[NotificationSettings]) -> 
     rows.append(["", "", "", "", Paragraph(f"<b>Total {po.currency}</b>", _STYLE_RIGHT), Paragraph(f"<b>{po.total:,.2f}</b>", _STYLE_RIGHT)])
     items = Table(rows, colWidths=[40, 196, 42, 34, 85, 85], repeatRows=1)
     items.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), NAVY), ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("BACKGROUND", (0, 0), (-1, 0), NAVY),
         ("GRID", (0, 0), (-1, -2), 0.5, LINE),
         ("LINEABOVE", (4, -1), (-1, -1), 1, NAVY),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("LEFTPADDING", (0, 0), (-1, -1), 5), ("RIGHTPADDING", (0, 0), (-1, -1), 5),
         ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
     ]))
-    # White header text needs the table cells to carry the colour; the
-    # header Paragraphs above are plain Normal (black), so recolour them.
-    for cell in header:
-        cell.style = ParagraphStyle("POHead", parent=_STYLE_NORMAL, textColor=colors.white, fontName=_FONT_BOLD)
     story.append(items)
     story.append(Spacer(1, 14))
 

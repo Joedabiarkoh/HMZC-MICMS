@@ -108,6 +108,9 @@ _STYLE_LETTERHEAD = ParagraphStyle("InvoiceLetterhead", parent=_styles["Normal"]
 # Bold now (was inheriting plain Normal) — matches the fontWeight:700
 # uppercase section headers actually use on screen (FinanceDocumentPreview.tsx).
 _STYLE_SECTION = ParagraphStyle("InvoiceSection", parent=_styles["Normal"], fontName=_FONT_BOLD, fontSize=8.5, leading=11, textColor=NAVY, spaceBefore=10, spaceAfter=4)
+# White text has to come from the paragraph's own style: a table's
+# TEXTCOLOR doesn't reach Paragraph cells.
+_STYLE_ITEMS_HEAD = ParagraphStyle("InvoiceItemsHead", parent=_STYLE_NORMAL, textColor=colors.white, fontName=_FONT_BOLD)
 _STYLE_BADGE = ParagraphStyle("InvoiceBadge", parent=_styles["Normal"], fontName=_FONT_BOLD, fontSize=9, leading=11, textColor=colors.white, alignment=TA_CENTER)
 
 
@@ -356,7 +359,7 @@ def build_document_pdf(doc, kind: str, company: Optional[NotificationSettings]) 
     story.append(Spacer(1, 10))
 
     # ---- line items ----
-    header_row = [Paragraph(f"<b>{h}</b>", _STYLE_NORMAL) for h in ["Code", "Description", "Qty", "Unit Price", "Discount", "Line Total"]]
+    header_row = [Paragraph(h, _STYLE_ITEMS_HEAD) for h in ["Code", "Description", "Qty", "Unit Price", "Discount", "Line Total"]]
     rows = [header_row]
     for li in (doc.line_items or []):
         # Requested directly: "allow lumpsum discount when need be" —
@@ -380,7 +383,6 @@ def build_document_pdf(doc, kind: str, company: Optional[NotificationSettings]) 
     items_table = Table(rows, colWidths=[60, 195, 30, 60, 55, 60], repeatRows=1)
     items_table.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), NAVY),
-        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
         ("GRID", (0, 0), (-1, -1), 0.5, LINE),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("LEFTPADDING", (0, 0), (-1, -1), 5),
