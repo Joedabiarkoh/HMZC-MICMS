@@ -27,7 +27,7 @@ describe("Fire Hydrants & Fire Hoses certificate", () => {
     const text = render(<CertificatePreview cert={hydrantCert()} config={INSPECTION_TYPES.firefighting} />).container.textContent || "";
     for (const s of [
       "FIRE HYDRANTS & FIRE HOSES", "MSC.1/Circ.1432 as amended by MSC.1/Circ.1516", "RL = Rubber-lined",
-      "A. Fire Hydrants", "MSC.1/Circ.1432 §7.1.3", "Location (as per Fire Control Plan)", "Pressure measured at hydrant (bar)",
+      "Fire Hydrants & Fire Hoses", "MSC.1/Circ.1432 §7.1.3", "Location (as per Fire Control Plan)", "Pressure measured at hydrant (bar)",
       "H-01", "Main deck port", "I, PT, O", "Master", "Technician",
     ]) expect(text).toContain(s);
   });

@@ -485,10 +485,10 @@ export const FFE_CERT_TYPES: FFESubTypeConfig[] = [
   },
   {
     // From the "HMZC Fire Hydrant & Hose Certificate & Checklist" template:
-    // its statement, 12 work codes and "A. Fire Hydrants" table, with the
-    // columns sized close to the template's. The template has no separate hose
-    // table (hose size/length is a column of the hydrant table); if one is
-    // wanted, add it as items2Columns/items2Label ("B. Fire Hoses").
+    // its statement, 12 work codes and item table, with the
+    // columns sized close to the template's. Requested directly: the one
+    // table covers both hydrants and hoses, so it is headed with both names
+    // (the template's own heading was "A. Fire Hydrants").
     id: "fire_hydrant_hose",
     label: "Fire Hydrants & Fire Hoses",
     archetype: "items",
@@ -519,7 +519,7 @@ export const FFE_CERT_TYPES: FFESubTypeConfig[] = [
       { key: "workDone", label: "Work done", width: 9 },
       { key: "remarks", label: "Remarks", width: 12.5 },
     ],
-    itemTableLabel: "A. Fire Hydrants",
+    itemTableLabel: "Fire Hydrants & Fire Hoses",
     itemTableRef: "SOLAS II-2/10.2.1 · MSC.1/Circ.1432 §7.1.3",
     // Keeps the template's 14 hydrants and the sign-off on one A4 page.
     denseItems: true,
