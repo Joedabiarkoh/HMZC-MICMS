@@ -266,17 +266,21 @@ function kvTable(pairs: Array<[string, string]>): Table {
   });
 }
 
-function dataTable(headers: string[], rows: string[][]): Table {
-  const widthPct = 100 / headers.length;
+// `widths` (in %, one per header) is optional; columns are equal without it.
+function dataTable(headers: string[], rows: string[][], widths?: number[]): Table {
+  const widthOf = (i: number) => widths?.[i] ?? 100 / headers.length;
   return new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
+    // The table's own column grid (twips), which LibreOffice/Google Docs follow
+    // instead of the cell percentages.
+    ...(widths ? { columnWidths: widths.map((w) => Math.round(w * 100)) } : {}),
     borders: TABLE_BORDERS,
     rows: [
       new TableRow({
         tableHeader: true,
-        children: headers.map((h) => cell(h, { bold: true, shaded: true, widthPct })),
+        children: headers.map((h, i) => cell(h, { bold: true, shaded: true, widthPct: widthOf(i) })),
       }),
-      ...rows.map((r) => new TableRow({ children: r.map((v) => cell(v || "—", { widthPct })) })),
+      ...rows.map((r) => new TableRow({ children: r.map((v, i) => cell(v || "—", { widthPct: widthOf(i) })) })),
     ],
   });
 }
@@ -373,6 +377,8 @@ async function signatureBlock(cert: InspectionCertificate, masterLabel: string, 
     borders: { top: THIN_BORDER, bottom: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" }, left: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" }, right: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" }, insideHorizontal: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" }, insideVertical: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" } },
     rows: [
       new TableRow({
+        // Never leaves a signature on one page and its name/stamp on the next.
+        cantSplit: true,
         children: [
           new TableCell({ width: { size: 50, type: WidthType.PERCENTAGE }, margins: { top: 120, right: 200 }, children: masterContent }),
           new TableCell({ width: { size: 50, type: WidthType.PERCENTAGE }, margins: { top: 120, left: 200 }, children: techContent }),
@@ -938,6 +944,17 @@ async function buildFFESection(cert: InspectionCertificate, ffe: FFEData): Promi
       ["Place of Service", ffe.placeOfService || "—"],
     ])
   );
+  if (cfg.statement?.length) {
+    blocks.push(
+      new Paragraph({
+        spacing: { before: 160, after: 80 },
+        children: cfg.statement.map((r) => new TextRun({ text: r.text, bold: r.bold, size: 18 })),
+      })
+    );
+  }
+  if (cfg.workCodesInDocx && cfg.workCodes?.length) {
+    blocks.push(heading("Description of Work Codes"), textP(cfg.workCodes.join("   ·   "), { size: 16 }));
+  }
   if (cfg.technicalFields?.length) {
     blocks.push(heading("Technical Description"), kvTable(cfg.technicalFields.map((f) => [f.label, ffe.technicalValues[f.key] || "—"] as [string, string])));
   }
@@ -952,7 +969,11 @@ async function buildFFESection(cert: InspectionCertificate, ffe: FFEData): Promi
   }
   function pushItemTables() {
     if (cfg.itemColumns?.length) {
-      blocks.push(heading(cfg.itemTableLabel || "Items"), dataTable(["#", ...cfg.itemColumns.map((c) => c.label)], ffe.items.map((row, i) => [String(i + 1), ...cfg.itemColumns!.map((c) => row[c.key] || "—")])));
+      blocks.push(heading(cfg.itemTableLabel || "Items"));
+      const colWidths = cfg.itemColumns.map((c) => c.width || 0);
+      const itemWidths = colWidths.every((w) => w > 0) ? [100 - colWidths.reduce((a, b) => a + b, 0), ...colWidths] : undefined;
+      if (cfg.itemTableRef) blocks.push(textP(cfg.itemTableRef, { size: 16, color: MUTED, italics: true }));
+      blocks.push(dataTable(["#", ...cfg.itemColumns.map((c) => c.label)], ffe.items.map((row, i) => [String(i + 1), ...cfg.itemColumns!.map((c) => row[c.key] || "—")]), itemWidths));
     }
     if (cfg.items2Columns?.length) {
       blocks.push(heading(cfg.items2Label || "Items"), dataTable(["#", ...cfg.items2Columns.map((c) => c.label)], ffe.items2.map((row, i) => [String(i + 1), ...cfg.items2Columns!.map((c) => row[c.key] || "—")])));

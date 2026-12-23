@@ -1143,7 +1143,7 @@ function CertNoTheadRow({ certNo, colSpan }: { certNo: string; colSpan: number }
 function PaginatedTable<T>({
   title, certNo, colSpan, columnHeaders, rows, renderRow, emptyMessage,
 }: {
-  title?: string;
+  title?: ReactNode;
   certNo: string;
   colSpan: number;
   columnHeaders: ReactNode;
@@ -1210,7 +1210,7 @@ function FFECertificatePage({ cert, ffe }: { cert: InspectionCertificate; ffe: F
 
   return (
     <CertPageFrame cert={cert}>
-     <div className="lg-compact insp-uniform-cells">
+     <div className={`lg-compact insp-uniform-cells${cfg.denseItems ? " insp-dense-items" : ""}`}>
       <div className="insp-cert-title-row">
         <h2>Certificate &amp; Checklist</h2>
         <span className="insp-badge">{getEffectiveFFELabel(cfg, ffe).toUpperCase()}</span>
@@ -1233,10 +1233,16 @@ function FFECertificatePage({ cert, ffe }: { cert: InspectionCertificate; ffe: F
         </tbody>
       </table>
 
+      {!!cfg.statement?.length && (
+        <div style={{ fontSize: 11, margin: "5px 0" }}>
+          {cfg.statement.map((r, i) => (r.bold ? <strong key={i}>{r.text}</strong> : <span key={i}>{r.text}</span>))}
+        </div>
+      )}
+
       {!!cfg.workCodes?.length && (
         <>
           <div style={{ fontWeight: 700, fontSize: 11.5, color: "var(--insp-navy)", margin: "7px 0 3px" }}>Description of Work Codes</div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1px 16px", fontSize: 10.5 }}>
+          <div style={{ display: "grid", gridTemplateColumns: `repeat(${cfg.workCodeColumns || 2}, 1fr)`, gap: "1px 16px", fontSize: 10.5 }}>
             {cfg.workCodes.map((w) => <div key={w}>{w}</div>)}
           </div>
         </>
@@ -1268,7 +1274,7 @@ function FFECertificatePage({ cert, ffe }: { cert: InspectionCertificate; ffe: F
       {!cfg.itemsAfterChecklist && (
         <>
           {!!cfg.itemColumns?.length && (
-            <FFEItemsTable title={cfg.itemTableLabel || "Items"} columns={cfg.itemColumns} rows={ffe.items} certNo={cert.certNo} />
+            <FFEItemsTable title={cfg.itemTableLabel || "Items"} titleRef={cfg.itemTableRef} columns={cfg.itemColumns} rows={ffe.items} certNo={cert.certNo} />
           )}
           {!!cfg.items2Columns?.length && (
             <FFEItemsTable title={cfg.items2Label || "Items"} columns={cfg.items2Columns} rows={ffe.items2} certNo={cert.certNo} />
@@ -1304,7 +1310,7 @@ function FFECertificatePage({ cert, ffe }: { cert: InspectionCertificate; ffe: F
       {!!cfg.itemsAfterChecklist && (
         <>
           {!!cfg.itemColumns?.length && (
-            <FFEItemsTable title={cfg.itemTableLabel || "Items"} columns={cfg.itemColumns} rows={ffe.items} certNo={cert.certNo} />
+            <FFEItemsTable title={cfg.itemTableLabel || "Items"} titleRef={cfg.itemTableRef} columns={cfg.itemColumns} rows={ffe.items} certNo={cert.certNo} />
           )}
           {!!cfg.items2Columns?.length && (
             <FFEItemsTable title={cfg.items2Label || "Items"} columns={cfg.items2Columns} rows={ffe.items2} certNo={cert.certNo} />
@@ -1356,13 +1362,13 @@ function FFECertificatePage({ cert, ffe }: { cert: InspectionCertificate; ffe: F
   );
 }
 
-function FFEItemsTable({ title, columns, rows, certNo }: { title: string; columns: { key: string; label: string }[]; rows: Record<string, string>[]; certNo: string }) {
+function FFEItemsTable({ title, titleRef, columns, rows, certNo }: { title: string; titleRef?: string; columns: { key: string; label: string; width?: number }[]; rows: Record<string, string>[]; certNo: string }) {
   return (
     <PaginatedTable
-      title={title}
+      title={titleRef ? <>{title} <span style={{ fontWeight: 400, fontStyle: "italic", fontSize: 10, color: "var(--insp-muted)", marginLeft: 6 }}>{titleRef}</span></> : title}
       certNo={certNo}
       colSpan={columns.length + 1}
-      columnHeaders={<tr><th>#</th>{columns.map((c) => <th key={c.key}>{c.label}</th>)}</tr>}
+      columnHeaders={<tr><th>#</th>{columns.map((c) => <th key={c.key} style={c.width ? { width: `${c.width}%` } : undefined}>{c.label}</th>)}</tr>}
       rows={rows}
       renderRow={(row, _i, globalIndex) => (
         <tr key={globalIndex}>

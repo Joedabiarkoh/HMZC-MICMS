@@ -490,6 +490,10 @@ table.insp-id-table td.insp-label-cell { background: #F4F6F7; font-weight: 700; 
 .lg-compact.insp-uniform-cells table.insp-print-chk { font-size: 12.5px; }
 .lg-compact.insp-uniform-cells table.insp-print-chk td { font-size: 12.5px; padding: 2px 6px; line-height: inherit; }
 .lg-compact.insp-uniform-cells table.insp-print-chk th { font-size: 11px; padding: 2px 6px; }
+/* A register with many columns (FFESubTypeConfig.denseItems, the fire hydrant
+   certificate): smaller print so each row stays on one line. */
+.lg-compact.insp-uniform-cells.insp-dense-items table.insp-print-chk td { font-size: 11px; padding: 3px 4px; }
+.lg-compact.insp-uniform-cells.insp-dense-items table.insp-print-chk th { font-size: 9.5px; padding: 2px 4px; }
 
 /* Requested directly: "make the whole document layout just as the pdf
    loaded do not change the style" (the attached Test & Tag reference,

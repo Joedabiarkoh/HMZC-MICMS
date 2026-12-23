@@ -38,6 +38,16 @@
 export interface FFEColumn {
   key: string;
   label: string;
+  // Printed column width in %, for a register whose columns need very
+  // different room (e.g. Location vs Leak-free). Unset = the browser sizes
+  // the column from its content, as every other register does.
+  width?: number;
+}
+
+// One run of a certifying statement; `bold` picks out the regulations cited.
+export interface FFEStatementRun {
+  text: string;
+  bold?: boolean;
 }
 
 export interface FFEChecklistItemDef {
@@ -69,10 +79,22 @@ export interface FFESubTypeConfig {
   id: string;
   label: string;
   archetype: FFEArchetype;
+  // "This is to certify that..." paragraph printed under the header, for a
+  // template that carries its own (only fire_hydrant_hose today).
+  statement?: FFEStatementRun[];
   workCodes?: string[];
+  // Legend columns on the printed certificate; 2 when unset.
+  workCodeColumns?: number;
+  // Also print the work code legend in the Word export.
+  workCodesInDocx?: boolean;
   technicalFields?: { key: string; label: string }[];
   itemColumns?: FFEColumn[];
   itemTableLabel?: string;
+  // Regulation reference shown in small print beside itemTableLabel.
+  itemTableRef?: string;
+  // Smaller print in the item table, for a register with too many columns to
+  // keep each row on one line at the usual size.
+  denseItems?: boolean;
   items2Columns?: FFEColumn[];
   items2Label?: string;
   checklistItems?: FFEChecklistItemDef[];
@@ -459,6 +481,48 @@ export const FFE_CERT_TYPES: FFESubTypeConfig[] = [
       { key: "capacity", label: "Capacity" }, { key: "lastHydroTestDate", label: "Last Hydro Test Date" },
       { key: "workDone", label: "Work Done" }, { key: "remarks", label: "Remarks" },
     ],
+    validityYears: 1,
+  },
+  {
+    // From the "HMZC Fire Hydrant & Hose Certificate & Checklist" template:
+    // its statement, 12 work codes and "A. Fire Hydrants" table, with the
+    // columns sized close to the template's. The template has no separate hose
+    // table (hose size/length is a column of the hydrant table); if one is
+    // wanted, add it as items2Columns/items2Label ("B. Fire Hoses").
+    id: "fire_hydrant_hose",
+    label: "Fire Hydrants & Fire Hoses",
+    archetype: "items",
+    statement: [
+      { text: "This is to certify that the fire hydrants, fire hoses, nozzles and couplings on board the above vessel have been inspected and tested as recorded below, in accordance with " },
+      { text: "SOLAS Chapter II-2, Regulation 10.2", bold: true },
+      { text: ", the " },
+      { text: "FSS Code Chapter 2", bold: true },
+      { text: " (international shore connection), " },
+      { text: "IMO MSC.1/Circ.1432 as amended by MSC.1/Circ.1516", bold: true },
+      { text: ", the requirements of the Classification Society and the Flag Administration, and the manufacturer’s instructions." },
+    ],
+    workCodes: [
+      "I = Visual inspection", "PT = Pressure test", "O = Operational test", "S = Service / cleaned",
+      "RC = Coupling re-bound / renewed", "G = Gasket renewed", "N = New hose supplied", "C = Condemned",
+      "R = Repaired", "DP = Dual-purpose nozzle", "CV = Canvas / synthetic", "RL = Rubber-lined",
+    ],
+    workCodeColumns: 4,
+    workCodesInDocx: true,
+    itemColumns: [
+      { key: "hydrantNo", label: "Hydrant No", width: 9 },
+      { key: "location", label: "Location (as per Fire Control Plan)", width: 20 },
+      { key: "hoseDiaLength", label: "Hose Dia. (mm) / Length (m)", width: 10 },
+      { key: "hydrantSize", label: "Hydrant Size (mm)", width: 9 },
+      { key: "pressure", label: "Pressure measured at hydrant (bar)", width: 10.5 },
+      { key: "valve", label: "Valve opens / closes", width: 8 },
+      { key: "leakFree", label: "Leak-free", width: 7 },
+      { key: "workDone", label: "Work done", width: 9 },
+      { key: "remarks", label: "Remarks", width: 12.5 },
+    ],
+    itemTableLabel: "A. Fire Hydrants",
+    itemTableRef: "SOLAS II-2/10.2.1 · MSC.1/Circ.1432 §7.1.3",
+    // Keeps the template's 14 hydrants and the sign-off on one A4 page.
+    denseItems: true,
     validityYears: 1,
   },
   {

@@ -195,6 +195,15 @@ export default function FFEForm({ current, updateField, openCertificate }: Props
         }}
       />
 
+      {!!cfg.statement?.length && (
+        <fieldset className="insp-fieldset">
+          <legend className="insp-legend">Certifying Statement</legend>
+          <div style={{ fontSize: 11.5 }}>
+            {cfg.statement.map((r, i) => (r.bold ? <strong key={i}>{r.text}</strong> : <span key={i}>{r.text}</span>))}
+          </div>
+        </fieldset>
+      )}
+
       {!!cfg.workCodes?.length && (
         <fieldset className="insp-fieldset">
           <legend className="insp-legend">Description of Work Codes</legend>
